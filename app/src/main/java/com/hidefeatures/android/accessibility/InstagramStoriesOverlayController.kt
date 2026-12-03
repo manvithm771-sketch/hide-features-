@@ -54,7 +54,9 @@ internal class InstagramStoriesOverlayController(
         val maxHeight = (240f * metrics.density).toInt()
         val screen = Rect(0, 0, screenWidth, screenHeight)
         val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(root)
+        // Work on independent AccessibilityNodeInfo copies: the service still needs
+        // the original roots for its main recognition pass immediately afterward.
+        queue.add(AccessibilityNodeInfo.obtain(root))
         var best: Rect? = null
         var bestHeight = Int.MAX_VALUE
         var visited = 0
