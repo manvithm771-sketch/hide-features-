@@ -3,8 +3,8 @@ package com.hidefeatures.android.recognition
 import java.util.Locale
 
 /**
- * Semantic reconnaissance for short-form surfaces in native app accessibility trees.
- * This produces candidates, not blocking decisions. Signatures require real device validation.
+ * Conservative semantic detection for short-form surfaces in native app accessibility trees.
+ * Candidate bounds feed the opt-in overlay controller; signatures still require real-device validation.
  */
 object ContentSurfaceRecognitionEngine {
     private const val INSTAGRAM = "com.instagram.android"
@@ -13,7 +13,7 @@ object ContentSurfaceRecognitionEngine {
     fun recognize(signals: List<ContentNodeSignal>): ContentSurfaceRecognitionReport {
         val candidates = mutableListOf<ContentSurfaceCandidate>()
         signals.forEach { signal ->
-            if (signal.bottomNavigationRegion) return@forEach
+            if (!signal.visible || signal.bottomNavigationRegion) return@forEach
             if (signal.right <= signal.left || signal.bottom <= signal.top) return@forEach
             if (!signal.clickable && !signal.scrollable) return@forEach
 
@@ -25,7 +25,10 @@ object ContentSurfaceRecognitionEngine {
                 INSTAGRAM -> {
                     val idMatch = id.contains("reel")
                     val labelMatch = signal.semanticKinds.any { it == "reel" || it == "reels" }
-                    if (!idMatch && !labelMatch) return@forEach
+                    val reelContext = ancestors.contains("reel") || className.contains("reel")
+                    // A caption or ordinary post may mention the word “reels”.
+                    // Semantic labels alone are insufficient without a Reel-specific container.
+                    if (!idMatch && !(labelMatch && reelContext)) return@forEach
                     val player = id.contains("player") || id.contains("viewer") ||
                         ancestors.contains("player") || ancestors.contains("viewer") ||
                         className.contains("player")
@@ -44,7 +47,10 @@ object ContentSurfaceRecognitionEngine {
                 YOUTUBE -> {
                     val idMatch = id.contains("shorts")
                     val labelMatch = "shorts" in signal.semanticKinds
-                    if (!idMatch && !labelMatch) return@forEach
+                    val shortsContext = ancestors.contains("shorts") || ancestors.contains("shelf") ||
+                        ancestors.contains("carousel") || className.contains("shorts")
+                    // Do not suppress a normal video merely because its title says “shorts”.
+                    if (!idMatch && !(labelMatch && shortsContext)) return@forEach
                     val player = id.contains("player") || id.contains("watch") ||
                         ancestors.contains("player") || ancestors.contains("watch") ||
                         className.contains("player")

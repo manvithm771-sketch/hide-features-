@@ -21,7 +21,8 @@ data class ContentNodeSignal(
     val left: Int,
     val top: Int,
     val right: Int,
-    val bottom: Int
+    val bottom: Int,
+    val visible: Boolean = true
 )
 
 data class ContentSurfaceCandidate(

@@ -15,10 +15,12 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
     private var lastProcessedAt = 0L
     private var destinationGuardActive = false
     private var overlays: NavigationOverlayController? = null
+    private var contentOverlays: ContentSurfaceOverlayController? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         overlays = NavigationOverlayController(this)
+        contentOverlays = ContentSurfaceOverlayController(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -27,11 +29,13 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         if (pkg != IG && pkg != YT) {
             destinationGuardActive = false
             overlays?.clear()
+            contentOverlays?.clear()
             return
         }
         if (!pref(PREF_CONSENT)) {
             destinationGuardActive = false
             overlays?.clear()
+            contentOverlays?.clear()
             return
         }
         val now = SystemClock.elapsedRealtime()
@@ -43,6 +47,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             root?.recycle()
             destinationGuardActive = false
             overlays?.clear()
+            contentOverlays?.clear()
             return
         }
 
@@ -71,6 +76,11 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
                     try { node.recycle() } catch (_: Exception) {}
                 }
             }
+            // AccessibilityNodeInfo instances left in the queue after the traversal cap
+            // must be recycled as well; otherwise repeated scans leak node handles.
+            while (queue.isNotEmpty()) {
+                try { queue.removeFirst().first.recycle() } catch (_: Exception) {}
+            }
         } finally {
             val report = FeatureRecognitionEngine.recognize(signals, visited)
             val contentReport = ContentSurfaceRecognitionEngine.recognize(contentSignals)
@@ -91,6 +101,11 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
                 destinationGuardActive = false
             }
             if (pref(PREF_SUPPRESSION)) overlays?.show(targetTabs) else overlays?.clear()
+            if (pref(PREF_CONTENT_SUPPRESSION)) {
+                contentOverlays?.show(contentReport.candidates)
+            } else {
+                contentOverlays?.clear()
+            }
         }
     }
 
@@ -162,7 +177,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val scrollable = node.isScrollable || parent?.isScrollable == true
         val bounds = Rect()
         try {
-            if (!node.isClickable && parent != null && (parent.isClickable || parent.isScrollable)) {
+            if (parent != null && (parent.isClickable || parent.isScrollable)) {
                 parent.getBoundsInScreen(bounds)
             } else {
                 node.getBoundsInScreen(bounds)
@@ -184,7 +199,8 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             clickable = clickable,
             scrollable = scrollable,
             bottomNavigationRegion = bottomNavigation,
-            left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom
+            left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom,
+            visible = node.isVisibleToUser
         )
     }
 
@@ -272,11 +288,13 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {
         destinationGuardActive = false
         overlays?.clear()
+        contentOverlays?.clear()
     }
 
     override fun onDestroy() {
         destinationGuardActive = false
         overlays?.clear()
+        contentOverlays?.clear()
         super.onDestroy()
     }
 
@@ -313,6 +331,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         private const val DIAG = "hide_features_diagnostics"
         private const val PREF_CONSENT = "accessibility_consent"
         private const val PREF_SUPPRESSION = "navigation_suppression_enabled"
+        private const val PREF_CONTENT_SUPPRESSION = "content_suppression_enabled"
         private const val MAX_NODES = 600
         private const val MAX_DEPTH = 24
         private const val MAX_STRUCTURAL_NODES = 80

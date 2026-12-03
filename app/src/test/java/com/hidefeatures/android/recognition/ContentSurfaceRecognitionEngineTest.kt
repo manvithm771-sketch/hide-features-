@@ -46,6 +46,30 @@ class ContentSurfaceRecognitionEngineTest {
         assertTrue(report.candidates.isEmpty())
     }
 
+    @Test fun ignoresInstagramCaptionMentioningReelsWithoutReelContainer() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.instagram.android", semanticKinds = setOf("reels"),
+                ancestorPath = "home:FrameLayout <- post_card:LinearLayout", clickable = true)
+        ))
+        assertTrue(report.candidates.isEmpty())
+    }
+
+    @Test fun ignoresYoutubeVideoTitleMentioningShortsWithoutShortsContainer() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube", semanticKinds = setOf("shorts"),
+                ancestorPath = "home:FrameLayout <- video_card:RecyclerView", clickable = true)
+        ))
+        assertTrue(report.candidates.isEmpty())
+    }
+
+    @Test fun ignoresInvisibleShortFormNodes() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.instagram.android", resourceId = "reel_item",
+                clickable = true, visible = false)
+        ))
+        assertTrue(report.candidates.isEmpty())
+    }
+
     @Test fun ignoresNavigationRegion() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
             signal("com.instagram.android", resourceId = "reel_tab",
@@ -74,9 +98,10 @@ class ContentSurfaceRecognitionEngineTest {
         clickable: Boolean = false,
         scrollable: Boolean = false,
         bottomNavigationRegion: Boolean = false,
-        bounds: IntArray = intArrayOf(0, 100, 400, 600)
+        bounds: IntArray = intArrayOf(0, 100, 400, 600),
+        visible: Boolean = true
     ) = ContentNodeSignal(
         packageName, resourceId, className, ancestorPath, semanticKinds, clickable,
-        scrollable, bottomNavigationRegion, bounds[0], bounds[1], bounds[2], bounds[3]
+        scrollable, bottomNavigationRegion, bounds[0], bounds[1], bounds[2], bounds[3], visible
     )
 }
