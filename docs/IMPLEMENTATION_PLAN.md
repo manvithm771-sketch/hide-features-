@@ -703,3 +703,8 @@ The repository audit found that the original Phase 1 delivery was a native Andro
 - **Phase 2 exit remains pending:** automated unit tests/build and physical-device hierarchy validation must pass before moving to any suppression implementation.
 
 The original technical architecture and later feature phases remain the design target. The phase labels above supersede the earlier assumption that the service foundation was already part of the delivered Phase 1.
+
+
+## 2026-12-03 update — Instagram content-surface reconnaissance
+
+The navigation-only prototype is not equivalent to the target product experience. A new reconnaissance step records a bounded, local-only structural signature of resource IDs, class names, hierarchy depth, click/scroll flags and bounds, plus coarse label categories. It does not persist raw visible text or private content. The signature is used to identify Instagram Home-feed Reel containers and the active Explore surface on the actual test device before any broader overlay is enabled. See docs/PHASE_4_INSTAGRAM_SURFACE_RECOGNITION.md.
