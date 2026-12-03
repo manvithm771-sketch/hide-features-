@@ -690,3 +690,16 @@ Do not start by building all filters at once. First prove reliable detection and
 ---
 
 **Next engineering action:** Audit the Android project in this repository, compare its current implementation with this architecture, and begin Phase 0 without changing unrelated UI.
+
+
+---
+
+## Implementation sequencing update — 2026-12-03
+
+The repository audit found that the original Phase 1 delivery was a native Android shell only; it did not yet contain the AccessibilityService lifecycle described in the initial phase table. To avoid claiming that service lifecycle validation had already happened, implementation has been sequenced as follows:
+
+- **Delivered Phase 1:** native Android project foundation, reproducible CI APK build, and physical-device installation/launch verification.
+- **Current Phase 2:** opt-in, package-scoped AccessibilityService observer plus recognition-only prototype for candidate Instagram Reels/Explore and YouTube Shorts navigation controls. No filtering actions or overlays are active.
+- **Phase 2 exit remains pending:** automated unit tests/build and physical-device hierarchy validation must pass before moving to any suppression implementation.
+
+The original technical architecture and later feature phases remain the design target. The phase labels above supersede the earlier assumption that the service foundation was already part of the delivered Phase 1.
