@@ -13,7 +13,7 @@ object ContentSurfaceRecognitionEngine {
     fun recognize(signals: List<ContentNodeSignal>): ContentSurfaceRecognitionReport {
         val candidates = mutableListOf<ContentSurfaceCandidate>()
         signals.forEach { signal ->
-            if (signal.bottomNavigationRegion) return@forEach
+            if (!signal.visible || signal.bottomNavigationRegion) return@forEach
             if (signal.right <= signal.left || signal.bottom <= signal.top) return@forEach
             if (!signal.clickable && !signal.scrollable) return@forEach
 
