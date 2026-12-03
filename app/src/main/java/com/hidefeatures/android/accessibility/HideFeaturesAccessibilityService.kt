@@ -135,10 +135,11 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             val report = FeatureRecognitionEngine.recognize(signals, visited)
             val contentReport = ContentSurfaceRecognitionEngine.recognize(contentSignals)
             log(pkg, event.eventType, report, contentReport, structuralNodes)
-            // Keep Instagram Reels visible, but suppress the bottom Search/Explore
-            // destination together with YouTube Shorts. Stories are handled independently.
+            // Suppress both Instagram Reels and Search/Explore bottom destinations.
+            // The Stories tray is handled independently; YouTube Shorts behavior is unchanged.
             val targetTabs = report.candidates.filter {
-                it.feature == TargetFeature.INSTAGRAM_EXPLORE_TAB ||
+                it.feature == TargetFeature.INSTAGRAM_REELS_TAB ||
+                    it.feature == TargetFeature.INSTAGRAM_EXPLORE_TAB ||
                     it.feature == TargetFeature.YOUTUBE_SHORTS_TAB
             }
             val selectedDestination = targetTabs.firstOrNull { it.isSelected }
