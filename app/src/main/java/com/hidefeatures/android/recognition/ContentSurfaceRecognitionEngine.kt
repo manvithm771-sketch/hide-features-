@@ -15,11 +15,22 @@ object ContentSurfaceRecognitionEngine {
         signals.forEach { signal ->
             if (!signal.visible || signal.bottomNavigationRegion) return@forEach
             if (signal.right <= signal.left || signal.bottom <= signal.top) return@forEach
-            if (!signal.clickable && !signal.scrollable) return@forEach
 
             val id = signal.resourceId.lowercase(Locale.ROOT)
             val ancestors = signal.ancestorPath.lowercase(Locale.ROOT)
             val className = signal.className.lowercase(Locale.ROOT)
+            // Exact player IDs from the public SocialLite-compatible rule catalogue.
+            // These native player roots may not themselves expose click/scroll actions.
+            val nativeInstagramClipsViewer =
+                signal.packageName == INSTAGRAM &&
+                    id.endsWith(":clips_viewer_view_pager") &&
+                    className.contains("viewpager")
+            val nativeYoutubeShortsPlayer =
+                signal.packageName == YOUTUBE &&
+                    id.endsWith(":reel_recycler") &&
+                    className.contains("recyclerview")
+            if (!signal.clickable && !signal.scrollable &&
+                !nativeInstagramClipsViewer && !nativeYoutubeShortsPlayer) return@forEach
 
             when (signal.packageName) {
                 INSTAGRAM -> {
@@ -27,13 +38,12 @@ object ContentSurfaceRecognitionEngine {
                     val labelMatch = signal.semanticKinds.any { it == "reel" || it == "reels" }
                     val exactLabelMatch = signal.exactShortFormLabel
                     val reelContext = ancestors.contains("reel") || className.contains("reel")
-                    // Exact standalone Reel badges inside clickable cards are valid signals
-                    // even when the app uses opaque container IDs. Caption sentences remain ignored.
-                    if (!idMatch && !(labelMatch && reelContext) &&
+                    if (!idMatch && !nativeInstagramClipsViewer && !(labelMatch && reelContext) &&
                         !(exactLabelMatch && signal.clickable)) return@forEach
-                    val hasReelIdentity = idMatch || ancestors.contains("reel") ||
-                        className.contains("reel") || exactLabelMatch
-                    val hasPlayerIdentity = id.contains("player") || id.contains("viewer") ||
+                    val hasReelIdentity = idMatch || nativeInstagramClipsViewer ||
+                        ancestors.contains("reel") || className.contains("reel") || exactLabelMatch
+                    val hasPlayerIdentity = nativeInstagramClipsViewer ||
+                        id.contains("player") || id.contains("viewer") ||
                         ancestors.contains("player") || ancestors.contains("viewer") ||
                         className.contains("player") || className.contains("viewer")
                     // A generic Instagram video viewer is not a Reel player.
@@ -42,6 +52,7 @@ object ContentSurfaceRecognitionEngine {
                         if (player) ContentSurface.INSTAGRAM_REELS_PLAYER else ContentSurface.INSTAGRAM_REEL_CARD,
                         buildList {
                             if (idMatch) add("reel_resource_id")
+                            if (nativeInstagramClipsViewer) add("clips_viewer_view_pager")
                             if (labelMatch) add("reel_semantic_label")
                             if (ancestors.contains("reel")) add("reel_ancestor")
                             if (signal.clickable) add("clickable")
@@ -56,13 +67,11 @@ object ContentSurfaceRecognitionEngine {
                     val exactLabelMatch = signal.exactShortFormLabel
                     val shortsContext = ancestors.contains("shorts") || ancestors.contains("shelf") ||
                         ancestors.contains("carousel") || className.contains("shorts")
-                    // Exact standalone Shorts badges on clickable results remain detectable
-                    // when YouTube uses opaque container IDs. Titles mentioning Shorts are not.
-                    if (!idMatch && !(labelMatch && shortsContext) &&
+                    if (!idMatch && !nativeYoutubeShortsPlayer && !(labelMatch && shortsContext) &&
                         !(exactLabelMatch && signal.clickable)) return@forEach
-                    val hasShortsIdentity = idMatch || ancestors.contains("shorts") ||
-                        className.contains("shorts") || exactLabelMatch
-                    val hasPlayerIdentity = id.contains("player") ||
+                    val hasShortsIdentity = idMatch || nativeYoutubeShortsPlayer ||
+                        ancestors.contains("shorts") || className.contains("shorts") || exactLabelMatch
+                    val hasPlayerIdentity = nativeYoutubeShortsPlayer || id.contains("player") ||
                         ancestors.contains("player") || className.contains("player")
                     // "watch" is used by ordinary YouTube video playback; it is
                     // never sufficient evidence that the active player is Shorts.
@@ -81,6 +90,7 @@ object ContentSurfaceRecognitionEngine {
                         surface,
                         buildList {
                             if (idMatch) add("shorts_resource_id")
+                            if (nativeYoutubeShortsPlayer) add("reel_recycler")
                             if (labelMatch) add("shorts_semantic_label")
                             if (ancestors.contains("shelf")) add("shelf_ancestor")
                             if (wideScrollableContainer) add("wide_scroll_container")
