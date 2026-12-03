@@ -25,7 +25,12 @@ object ContentSurfaceRecognitionEngine {
                 INSTAGRAM -> {
                     val idMatch = id.contains("reel")
                     val labelMatch = signal.semanticKinds.any { it == "reel" || it == "reels" }
-                    if (!idMatch && !labelMatch) return@forEach
+                    val reelContext = ancestors.contains("reel") || ancestors.contains("player") ||
+                        ancestors.contains("viewer") || className.contains("reel") ||
+                        className.contains("player") || className.contains("viewer")
+                    // A caption or ordinary post may mention the word “reels”.
+                    // Semantic labels alone are insufficient without a Reel-specific container.
+                    if (!idMatch && !(labelMatch && reelContext)) return@forEach
                     val player = id.contains("player") || id.contains("viewer") ||
                         ancestors.contains("player") || ancestors.contains("viewer") ||
                         className.contains("player")
@@ -44,7 +49,12 @@ object ContentSurfaceRecognitionEngine {
                 YOUTUBE -> {
                     val idMatch = id.contains("shorts")
                     val labelMatch = "shorts" in signal.semanticKinds
-                    if (!idMatch && !labelMatch) return@forEach
+                    val shortsContext = ancestors.contains("shorts") || ancestors.contains("shelf") ||
+                        ancestors.contains("recycler") || ancestors.contains("carousel") ||
+                        ancestors.contains("player") || ancestors.contains("watch") ||
+                        className.contains("shorts") || className.contains("player")
+                    // Do not suppress a normal video merely because its title says “shorts”.
+                    if (!idMatch && !(labelMatch && shortsContext)) return@forEach
                     val player = id.contains("player") || id.contains("watch") ||
                         ancestors.contains("player") || ancestors.contains("watch") ||
                         className.contains("player")
