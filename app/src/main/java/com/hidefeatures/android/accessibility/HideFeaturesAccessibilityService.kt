@@ -141,44 +141,53 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             isClickable = clickable,
             isInBottomNavigationRegion = bounds.centerY() >= resources.displayMetrics.heightPixels * 0.78,
             isSelected = selected,
-            left = bounds.left,
-            top = bounds.top,
-            right = bounds.right,
-            bottom = bounds.bottom
+            left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom
         )
     }
 
     /**
-     * Reads labels only in memory for conservative content-surface reconnaissance.
-     * The recognition engine stores feature categories and counts, never the label itself.
+     * Extracts only the semantic tokens reel/reels/shorts from labels in memory.
+     * Raw text is never stored in a model or diagnostic report.
      */
     private fun collectContentSignal(node: AccessibilityNodeInfo, pkg: String): ContentNodeSignal? {
         if (pkg != IG && pkg != YT) return null
         val id = node.viewIdResourceName.orEmpty()
-        val description = node.contentDescription?.toString().orEmpty()
+        val className = node.className?.toString().orEmpty()
+        val rawLabel = (node.text?.toString().orEmpty() + " " +
+            node.contentDescription?.toString().orEmpty()).lowercase(Locale.ROOT)
+        val tokens = rawLabel.split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }.toSet()
+        val semanticKinds = tokens.intersect(CONTENT_TERMS)
+        val parent = try { node.parent } catch (_: Exception) { null }
+        val clickable = node.isClickable || parent?.isClickable == true
+        val scrollable = node.isScrollable || parent?.isScrollable == true
         val bounds = Rect()
-        try { node.getBoundsInScreen(bounds) } catch (_: Exception) {}
-        val screenHeight = resources.displayMetrics.heightPixels
-        val bottomNavigation = bounds.centerY() >= screenHeight * 0.78
+        try {
+            if (!node.isClickable && parent != null && (parent.isClickable || parent.isScrollable)) {
+                parent.getBoundsInScreen(bounds)
+            } else {
+                node.getBoundsInScreen(bounds)
+            }
+        } catch (_: Exception) {
+            try { node.getBoundsInScreen(bounds) } catch (_: Exception) {}
+        } finally {
+            try { parent?.recycle() } catch (_: Exception) {}
+        }
+        val bottomNavigation = bounds.centerY() >= resources.displayMetrics.heightPixels * 0.78
+        val path = ancestorPath(node)
+        if (id.isBlank() && semanticKinds.isEmpty() && !clickable && !scrollable) return null
         return ContentNodeSignal(
             packageName = pkg,
             resourceId = id,
-            className = node.className?.toString().orEmpty(),
-            contentDescription = description,
-            clickable = node.isClickable,
-            scrollable = node.isScrollable,
+            className = className,
+            ancestorPath = path,
+            semanticKinds = semanticKinds,
+            clickable = clickable,
+            scrollable = scrollable,
             bottomNavigationRegion = bottomNavigation,
-            left = bounds.left,
-            top = bounds.top,
-            right = bounds.right,
-            bottom = bounds.bottom
+            left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom
         )
     }
 
-    /**
-     * Captures structure and boolean accessibility traits only. It never stores
-     * visible text, descriptions, captions, usernames, messages or entered values.
-     */
     private fun structuralNode(node: AccessibilityNodeInfo, depth: Int): StructuralNode? {
         val id = node.viewIdResourceName.orEmpty()
         val className = node.className?.toString().orEmpty()
@@ -189,39 +198,24 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val idLower = id.lowercase(Locale.ROOT)
         val relevantId = STRUCTURE_KEYWORDS.any { idLower.contains(it) }
         val relevantClass = className.contains("RecyclerView", true) ||
-            className.contains("ViewPager", true) ||
-            className.contains("Compose", true)
+            className.contains("ViewPager", true) || className.contains("Compose", true)
         if (!relevantId && labelKinds.isEmpty() && !node.isScrollable && !relevantClass) return null
 
         val bounds = Rect()
         try { node.getBoundsInScreen(bounds) } catch (_: Exception) {}
-        val area = (bounds.width().toLong().coerceAtLeast(0L) *
-            bounds.height().toLong().coerceAtLeast(0L))
-        val actionIds = try {
-            node.actionList.map { it.id }.distinct().sorted().take(MAX_ACTIONS)
-        } catch (_: Exception) { emptyList() }
+        val area = bounds.width().toLong().coerceAtLeast(0L) * bounds.height().toLong().coerceAtLeast(0L)
+        val actionIds = try { node.actionList.map { it.id }.distinct().sorted().take(MAX_ACTIONS) }
+            catch (_: Exception) { emptyList() }
 
         return StructuralNode(
-            viewId = id.take(120),
-            className = className.take(100),
-            ancestorPath = ancestorPath(node),
-            labelKinds = labelKinds,
-            depth = depth,
-            clickable = node.isClickable,
-            scrollable = node.isScrollable,
-            focusable = node.isFocusable,
-            selected = node.isSelected,
-            enabled = node.isEnabled,
-            visible = node.isVisibleToUser,
-            hasText = !node.text.isNullOrEmpty(),
+            viewId = id.take(120), className = className.take(100),
+            ancestorPath = ancestorPath(node), labelKinds = labelKinds, depth = depth,
+            clickable = node.isClickable, scrollable = node.isScrollable,
+            focusable = node.isFocusable, selected = node.isSelected, enabled = node.isEnabled,
+            visible = node.isVisibleToUser, hasText = !node.text.isNullOrEmpty(),
             hasDescription = !node.contentDescription.isNullOrEmpty(),
-            childCount = node.childCount,
-            area = area,
-            actionIds = actionIds,
-            left = bounds.left,
-            top = bounds.top,
-            right = bounds.right,
-            bottom = bounds.bottom
+            childCount = node.childCount, area = area, actionIds = actionIds,
+            left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom
         )
     }
 
@@ -246,11 +240,8 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(key, false)
 
     private fun log(
-        pkg: String,
-        event: Int,
-        report: RecognitionReport,
-        contentReport: ContentSurfaceRecognitionReport,
-        structuralNodes: List<StructuralNode>
+        pkg: String, event: Int, report: RecognitionReport,
+        contentReport: ContentSurfaceRecognitionReport, structuralNodes: List<StructuralNode>
     ) {
         val version = try {
             @Suppress("DEPRECATION")
@@ -290,33 +281,17 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
     }
 
     private data class StructuralNode(
-        val viewId: String,
-        val className: String,
-        val ancestorPath: String,
-        val labelKinds: List<String>,
-        val depth: Int,
-        val clickable: Boolean,
-        val scrollable: Boolean,
-        val focusable: Boolean,
-        val selected: Boolean,
-        val enabled: Boolean,
-        val visible: Boolean,
-        val hasText: Boolean,
-        val hasDescription: Boolean,
-        val childCount: Int,
-        val area: Long,
-        val actionIds: List<Int>,
-        val left: Int,
-        val top: Int,
-        val right: Int,
-        val bottom: Int
+        val viewId: String, val className: String, val ancestorPath: String,
+        val labelKinds: List<String>, val depth: Int, val clickable: Boolean,
+        val scrollable: Boolean, val focusable: Boolean, val selected: Boolean,
+        val enabled: Boolean, val visible: Boolean, val hasText: Boolean,
+        val hasDescription: Boolean, val childCount: Int, val area: Long,
+        val actionIds: List<Int>, val left: Int, val top: Int, val right: Int, val bottom: Int
     ) {
         val priority: Int
             get() = (if (viewId.isNotBlank()) 3 else 0) +
-                (if (labelKinds.isNotEmpty()) 3 else 0) +
-                (if (scrollable) 2 else 0) +
-                (if (clickable) 1 else 0) +
-                (if (area > 100_000L) 1 else 0)
+                (if (labelKinds.isNotEmpty()) 3 else 0) + (if (scrollable) 2 else 0) +
+                (if (clickable) 1 else 0) + (if (area > 100_000L) 1 else 0)
 
         fun toDiagnosticLine(): String {
             val id = viewId.ifBlank { "(no-id)" }
@@ -345,6 +320,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         private const val MAX_ACTIONS = 8
         private const val MAX_ANCESTORS = 5
         private const val MAX_ANCESTOR_PATH_CHARS = 350
+        private val CONTENT_TERMS = setOf("reel", "reels", "shorts")
         private val LABEL_KEYWORDS = listOf(
             "reel", "reels", "short", "shorts", "explore", "search", "video",
             "media", "story", "stories", "feed", "message", "direct", "suggested",

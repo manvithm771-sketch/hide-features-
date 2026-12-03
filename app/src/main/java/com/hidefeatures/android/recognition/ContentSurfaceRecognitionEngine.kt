@@ -3,11 +3,8 @@ package com.hidefeatures.android.recognition
 import java.util.Locale
 
 /**
- * Conservative semantic reconnaissance for short-form content surfaces.
- *
- * This intentionally does not decide to block content. App-version-specific
- * signatures must be validated against positive and negative device samples
- * before a candidate can be promoted to an active suppression rule.
+ * Semantic reconnaissance for short-form surfaces in native app accessibility trees.
+ * This produces candidates, not blocking decisions. Signatures require real device validation.
  */
 object ContentSurfaceRecognitionEngine {
     private const val INSTAGRAM = "com.instagram.android"
@@ -18,67 +15,60 @@ object ContentSurfaceRecognitionEngine {
         signals.forEach { signal ->
             if (signal.bottomNavigationRegion) return@forEach
             if (signal.right <= signal.left || signal.bottom <= signal.top) return@forEach
+            if (!signal.clickable && !signal.scrollable) return@forEach
+
             val id = signal.resourceId.lowercase(Locale.ROOT)
-            val description = signal.contentDescription.trim().lowercase(Locale.ROOT)
+            val ancestors = signal.ancestorPath.lowercase(Locale.ROOT)
             val className = signal.className.lowercase(Locale.ROOT)
-            val clickableEvidence = signal.clickable || signal.scrollable
 
             when (signal.packageName) {
                 INSTAGRAM -> {
                     val idMatch = id.contains("reel")
-                    val labelMatch = description == "reel" ||
-                        description == "reels" ||
-                        description.startsWith("reel video") ||
-                        description.startsWith("watch reel")
-                    if ((idMatch || labelMatch) && clickableEvidence) {
-                        val player = className.contains("player") ||
-                            id.contains("player") || id.contains("viewer")
-                        candidates += ContentSurfaceCandidate(
-                            surface = if (player) ContentSurface.INSTAGRAM_REELS_PLAYER
-                                else ContentSurface.INSTAGRAM_REEL_CARD,
-                            evidence = buildList {
-                                if (idMatch) add("reel_resource_id")
-                                if (labelMatch) add("explicit_reel_description")
-                                if (signal.clickable) add("clickable")
-                                if (signal.scrollable) add("scrollable")
-                            },
-                            left = signal.left,
-                            top = signal.top,
-                            right = signal.right,
-                            bottom = signal.bottom
-                        )
-                    }
+                    val labelMatch = signal.semanticKinds.any { it == "reel" || it == "reels" }
+                    if (!idMatch && !labelMatch) return@forEach
+                    val player = id.contains("player") || id.contains("viewer") ||
+                        ancestors.contains("player") || ancestors.contains("viewer") ||
+                        className.contains("player")
+                    candidates += ContentSurfaceCandidate(
+                        if (player) ContentSurface.INSTAGRAM_REELS_PLAYER else ContentSurface.INSTAGRAM_REEL_CARD,
+                        buildList {
+                            if (idMatch) add("reel_resource_id")
+                            if (labelMatch) add("reel_semantic_label")
+                            if (ancestors.contains("reel")) add("reel_ancestor")
+                            if (signal.clickable) add("clickable")
+                            if (signal.scrollable) add("scrollable")
+                        },
+                        signal.left, signal.top, signal.right, signal.bottom
+                    )
                 }
                 YOUTUBE -> {
-                    val idMatch = id.contains("shorts") || id.contains("shorts_shelf")
-                    val labelMatch = description == "shorts" ||
-                        description.startsWith("shorts shelf") ||
-                        description.startsWith("short video")
-                    if ((idMatch || labelMatch) && clickableEvidence) {
-                        val player = className.contains("player") ||
-                            id.contains("player") || id.contains("watch")
-                        val shelf = id.contains("shelf") ||
-                            description.startsWith("shorts shelf") ||
-                            signal.scrollable
-                        val surface = when {
-                            player -> ContentSurface.YOUTUBE_SHORTS_PLAYER
-                            shelf -> ContentSurface.YOUTUBE_SHORTS_SHELF
-                            else -> ContentSurface.YOUTUBE_SHORTS_RESULT
-                        }
-                        candidates += ContentSurfaceCandidate(
-                            surface = surface,
-                            evidence = buildList {
-                                if (idMatch) add("shorts_resource_id")
-                                if (labelMatch) add("explicit_shorts_description")
-                                if (signal.clickable) add("clickable")
-                                if (signal.scrollable) add("scrollable")
-                            },
-                            left = signal.left,
-                            top = signal.top,
-                            right = signal.right,
-                            bottom = signal.bottom
-                        )
+                    val idMatch = id.contains("shorts")
+                    val labelMatch = "shorts" in signal.semanticKinds
+                    if (!idMatch && !labelMatch) return@forEach
+                    val player = id.contains("player") || id.contains("watch") ||
+                        ancestors.contains("player") || ancestors.contains("watch") ||
+                        className.contains("player")
+                    val shelf = id.contains("shelf") || ancestors.contains("shelf") ||
+                        ancestors.contains("recycler") || ancestors.contains("carousel") ||
+                        signal.scrollable
+                    val surface = when {
+                        player -> ContentSurface.YOUTUBE_SHORTS_PLAYER
+                        shelf -> ContentSurface.YOUTUBE_SHORTS_SHELF
+                        else -> ContentSurface.YOUTUBE_SHORTS_RESULT
                     }
+                    candidates += ContentSurfaceCandidate(
+                        surface,
+                        buildList {
+                            if (idMatch) add("shorts_resource_id")
+                            if (labelMatch) add("shorts_semantic_label")
+                            if (ancestors.contains("shelf")) add("shelf_ancestor")
+                            if (ancestors.contains("recycler")) add("recycler_ancestor")
+                            if (ancestors.contains("carousel")) add("carousel_ancestor")
+                            if (signal.clickable) add("clickable")
+                            if (signal.scrollable) add("scrollable")
+                        },
+                        signal.left, signal.top, signal.right, signal.bottom
+                    )
                 }
             }
         }

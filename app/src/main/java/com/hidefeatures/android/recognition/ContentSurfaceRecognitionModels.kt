@@ -8,11 +8,13 @@ enum class ContentSurface(val diagnosticId: String) {
     YOUTUBE_SHORTS_PLAYER("yt_shorts_player")
 }
 
+/** Only semantic keyword categories are retained; raw labels are never persisted. */
 data class ContentNodeSignal(
     val packageName: String,
     val resourceId: String,
     val className: String,
-    val contentDescription: String,
+    val ancestorPath: String,
+    val semanticKinds: Set<String>,
     val clickable: Boolean,
     val scrollable: Boolean,
     val bottomNavigationRegion: Boolean,
@@ -31,6 +33,4 @@ data class ContentSurfaceCandidate(
     val bottom: Int
 )
 
-data class ContentSurfaceRecognitionReport(
-    val candidates: List<ContentSurfaceCandidate>
-)
+data class ContentSurfaceRecognitionReport(val candidates: List<ContentSurfaceCandidate>)

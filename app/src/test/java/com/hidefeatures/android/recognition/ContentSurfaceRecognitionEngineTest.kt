@@ -5,50 +5,62 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ContentSurfaceRecognitionEngineTest {
-    @Test
-    fun identifiesInstagramReelCardFromExplicitResourceId() {
+    @Test fun identifiesInstagramReelCardFromResourceId() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
-            signal(packageName = "com.instagram.android", resourceId = "com.instagram:id/reel_item",
-                clickable = true)
+            signal("com.instagram.android", resourceId = "com.instagram:id/reel_item", clickable = true)
         ))
         assertEquals(ContentSurface.INSTAGRAM_REEL_CARD, report.candidates.single().surface)
     }
 
-    @Test
-    fun identifiesInstagramReelsPlayer() {
+    @Test fun identifiesInstagramReelsPlayerFromPlayerAncestor() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
-            signal(packageName = "com.instagram.android", resourceId = "reel_player",
-                className = "VideoPlayerView", clickable = true)
+            signal("com.instagram.android", semanticKinds = setOf("reels"),
+                ancestorPath = "root:FrameLayout <- reel_player:PlayerView", clickable = true)
         ))
         assertEquals(ContentSurface.INSTAGRAM_REELS_PLAYER, report.candidates.single().surface)
     }
 
-    @Test
-    fun identifiesYoutubeShortsShelf() {
+    @Test fun identifiesYoutubeShortsShelfFromSemanticLabelAndRecyclerAncestor() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
-            signal(packageName = "com.google.android.youtube", resourceId = "shorts_shelf",
-                scrollable = true)
+            signal("com.google.android.youtube", semanticKinds = setOf("shorts"),
+                ancestorPath = "home:FrameLayout <- shorts_shelf:RecyclerView", clickable = true)
         ))
         assertEquals(ContentSurface.YOUTUBE_SHORTS_SHELF, report.candidates.single().surface)
     }
 
-    @Test
-    fun ignoresOrdinaryVideoAndUnrelatedLabels() {
+    @Test fun identifiesYoutubeShortsPlayer() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
-            signal(packageName = "com.instagram.android", resourceId = "video_post", clickable = true),
-            signal(packageName = "com.google.android.youtube", resourceId = "video_card",
-                contentDescription = "Normal video", clickable = true)
+            signal("com.google.android.youtube", resourceId = "shorts_player",
+                className = "VideoPlayerView", clickable = true)
+        ))
+        assertEquals(ContentSurface.YOUTUBE_SHORTS_PLAYER, report.candidates.single().surface)
+    }
+
+    @Test fun ignoresOrdinaryVideoAndGenericVideoLabels() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.instagram.android", resourceId = "video_post",
+                semanticKinds = setOf("video"), clickable = true),
+            signal("com.google.android.youtube", resourceId = "video_card",
+                semanticKinds = setOf("video"), clickable = true)
         ))
         assertTrue(report.candidates.isEmpty())
     }
 
-    @Test
-    fun ignoresNavigationRegionAndNonInteractiveText() {
+    @Test fun ignoresNavigationRegion() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
-            signal(packageName = "com.instagram.android", resourceId = "reel_item",
+            signal("com.instagram.android", resourceId = "reel_tab",
                 clickable = true, bottomNavigationRegion = true),
-            signal(packageName = "com.google.android.youtube", contentDescription = "Shorts",
-                clickable = false)
+            signal("com.google.android.youtube", semanticKinds = setOf("shorts"),
+                clickable = true, bottomNavigationRegion = true)
+        ))
+        assertTrue(report.candidates.isEmpty())
+    }
+
+    @Test fun ignoresNonInteractiveTextAndEmptyBounds() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube", semanticKinds = setOf("shorts")),
+            signal("com.google.android.youtube", resourceId = "shorts_card",
+                clickable = true, bounds = intArrayOf(0, 0, 0, 0))
         ))
         assertTrue(report.candidates.isEmpty())
     }
@@ -57,12 +69,14 @@ class ContentSurfaceRecognitionEngineTest {
         packageName: String,
         resourceId: String = "",
         className: String = "android.view.View",
-        contentDescription: String = "",
+        ancestorPath: String = "",
+        semanticKinds: Set<String> = emptySet(),
         clickable: Boolean = false,
         scrollable: Boolean = false,
-        bottomNavigationRegion: Boolean = false
+        bottomNavigationRegion: Boolean = false,
+        bounds: IntArray = intArrayOf(0, 100, 400, 600)
     ) = ContentNodeSignal(
-        packageName, resourceId, className, contentDescription, clickable, scrollable,
-        bottomNavigationRegion, 0, 100, 400, 600
+        packageName, resourceId, className, ancestorPath, semanticKinds, clickable,
+        scrollable, bottomNavigationRegion, bounds[0], bounds[1], bounds[2], bounds[3]
     )
 }
