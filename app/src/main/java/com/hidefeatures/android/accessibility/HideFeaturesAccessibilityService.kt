@@ -234,29 +234,38 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             resources.displayMetrics.heightPixels)
         val best = Rect()
         var bestArea = 0L
+        var fallbackAncestor = Rect()
+        var fallbackArea = 0L
         var current = try { node.parent } catch (_: Exception) { null }
         var depth = 0
-        while (current != null && depth < 7) {
+        while (current != null && depth < 9) {
             val id = current.viewIdResourceName.orEmpty().lowercase(Locale.ROOT)
             val cls = current.className?.toString().orEmpty().lowercase(Locale.ROOT)
-            val isShortFormContainer = id.contains(token) ||
-                (pkg == YT && (id.contains("shelf") || id.contains("carousel")) &&
-                    cls.contains("recycler")) ||
-                (pkg == IG && cls.contains("reel"))
-            if (isShortFormContainer) {
-                val rect = Rect()
-                try { current.getBoundsInScreen(rect) } catch (_: Exception) {}
-                if (rect.intersect(screen)) {
-                    val area = rect.width().toLong() * rect.height().toLong()
-                    val screenArea = screen.width().toLong() * screen.height().toLong()
-                    // Reject a generic full-screen root; retain a near-full-screen
-                    // player only when its own resource/class identifies that surface.
-                    val isPlayer = id.contains("player") || id.contains("viewer") ||
-                        cls.contains("player") || cls.contains("viewer")
-                    if (area > bestArea && (area < screenArea * 0.92 || isPlayer)) {
-                        best.set(rect)
-                        bestArea = area
-                    }
+            val rect = Rect()
+            try { current.getBoundsInScreen(rect) } catch (_: Exception) {}
+            if (rect.intersect(screen)) {
+                val area = rect.width().toLong() * rect.height().toLong()
+                val screenArea = screen.width().toLong() * screen.height().toLong()
+                val isPlayer = id.contains("player") || id.contains("viewer") ||
+                    cls.contains("player") || cls.contains("viewer")
+                val hasExplicitShortFormIdentity = id.contains(token) ||
+                    (pkg == YT && (id.contains("shelf") || id.contains("carousel")) &&
+                        (cls.contains("recycler") || current.isScrollable)) ||
+                    (pkg == IG && cls.contains("reel"))
+                // Prefer the largest explicitly named short-form container.
+                if (hasExplicitShortFormIdentity && area > bestArea &&
+                    (area < screenArea * 0.92 || isPlayer)) {
+                    best.set(rect)
+                    bestArea = area
+                }
+                // If app versions expose opaque IDs, retain the nearest meaningful
+                // clickable/scrollable ancestor as a fallback. This is reached only
+                // from a node already carrying a Reel/Shorts semantic or resource signal.
+                val meaningfulContainer = (current.isClickable || current.isScrollable) &&
+                    area >= MIN_CONTAINER_AREA && area < screenArea * 0.92
+                if (meaningfulContainer && (fallbackArea == 0L || area < fallbackArea)) {
+                    fallbackAncestor.set(rect)
+                    fallbackArea = area
                 }
             }
             val next = try { current.parent } catch (_: Exception) { null }
@@ -266,6 +275,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         }
         try { current?.recycle() } catch (_: Exception) {}
         if (bestArea > 0L) return best
+        if (fallbackArea > 0L) return fallbackAncestor
         val fallback = Rect()
         try { node.getBoundsInScreen(fallback) } catch (_: Exception) {}
         return fallback
@@ -400,6 +410,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         private const val PREF_CONSENT = "accessibility_consent"
         private const val PREF_SUPPRESSION = "navigation_suppression_enabled"
         private const val PREF_CONTENT_SUPPRESSION = "content_suppression_enabled"
+        private const val MIN_CONTAINER_AREA = 18_000L
         private const val MAX_NODES = 1200
         private const val MAX_DEPTH = 30
         private const val MAX_STRUCTURAL_NODES = 80
