@@ -16,7 +16,6 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var consent: CheckBox
     private lateinit var suppression: CheckBox
-    private lateinit var contentSuppression: CheckBox
     private lateinit var diagnostics: TextView
     private lateinit var structureDiagnostics: TextView
     private lateinit var contentDiagnostics: TextView
@@ -65,7 +64,6 @@ class MainActivity : Activity() {
                     prefs().edit().putBoolean(SUPPRESSION, false).apply()
                     suppression.isChecked = false
                     prefs().edit().putBoolean(CONTENT_SUPPRESSION, false).apply()
-                    contentSuppression.isChecked = false
                     Toast.makeText(
                         this@MainActivity,
                         "Recognition and suppression disabled.",
@@ -77,24 +75,17 @@ class MainActivity : Activity() {
         })
 
         suppression = CheckBox(this).apply {
-            text = "Block short-form navigation destinations (Instagram Reels and YouTube Shorts)."
+            text = "Remove Reels and Shorts completely (navigation, feeds, shelves and players)."
             isChecked = prefs().getBoolean(SUPPRESSION, false)
             setPadding(0, 18, 0, 8)
         }
         root.addView(suppression)
-        contentSuppression = CheckBox(this).apply {
-            text = "Block detected Reels / Shorts cards, shelves and full-screen players"
-            isChecked = prefs().getBoolean(CONTENT_SUPPRESSION, false)
-            setPadding(0, 8, 0, 8)
-        }
-        root.addView(contentSuppression)
         root.addView(Button(this).apply {
             text = "Apply suppression setting"
             setOnClickListener {
-                if ((suppression.isChecked || contentSuppression.isChecked) &&
+                if (suppression.isChecked &&
                     !prefs().getBoolean(CONSENT, false)) {
                     suppression.isChecked = false
-                    contentSuppression.isChecked = false
                     Toast.makeText(
                         this@MainActivity,
                         "Grant recognition consent first.",
@@ -104,7 +95,7 @@ class MainActivity : Activity() {
                 }
                 prefs().edit()
                     .putBoolean(SUPPRESSION, suppression.isChecked)
-                    .putBoolean(CONTENT_SUPPRESSION, contentSuppression.isChecked)
+                    .putBoolean(CONTENT_SUPPRESSION, suppression.isChecked)
                     .apply()
                 Toast.makeText(
                     this@MainActivity,
@@ -116,7 +107,7 @@ class MainActivity : Activity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "Navigation and content blocking are separate controls. Feed cards and shelves are blocked with touch-consuming covers; detected full-screen Reels and Shorts players are exited. Instagram Explore and ordinary posts, Stories, messages, and YouTube videos remain available. Coverage depends on the accessibility structures exposed by each app version."
+            text = "One setting enables both navigation and content blocking. Detected Reels and Shorts feed surfaces are covered and detected full-screen players are exited. Instagram Explore and ordinary posts, Stories, messages, and ordinary YouTube videos remain available. Coverage depends on the accessibility structures exposed by each app version and must be verified on-device."
             setTextColor(getColor(R.color.secondary_text))
             textSize = 13f
             setPadding(0, 8, 0, 8)
@@ -191,17 +182,12 @@ class MainActivity : Activity() {
         val suppressionEnabled = prefs().getBoolean(SUPPRESSION, false)
         status.text = when {
             !hasConsent -> "Recognition is off."
-            serviceEnabled && suppressionEnabled && prefs().getBoolean(CONTENT_SUPPRESSION, false) ->
-                "Recognition, navigation and content-surface suppression are enabled."
-            serviceEnabled && suppressionEnabled -> "Recognition and navigation suppression are enabled."
-            serviceEnabled && prefs().getBoolean(CONTENT_SUPPRESSION, false) ->
-                "Recognition and content-surface suppression are enabled."
-            serviceEnabled -> "Recognition enabled. Suppression is off."
+            serviceEnabled && suppressionEnabled -> "Reels and Shorts blocking is enabled."
+            serviceEnabled -> "Recognition enabled. Reels and Shorts blocking is off."
             else -> "Consent saved. Enable Hide Features in Accessibility settings."
         }
         consent.isChecked = hasConsent
         suppression.isChecked = suppressionEnabled
-        contentSuppression.isChecked = prefs().getBoolean(CONTENT_SUPPRESSION, false)
         refreshDiagnostics()
     }
 
