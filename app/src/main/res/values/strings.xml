@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Hide Features</string>
     <string name="foundation_status">Native Android foundation is installed. Feature filtering is not active yet.</string>
+    <string name="accessibility_service_name">Hide Features recognition</string>
 </resources>
