@@ -29,9 +29,13 @@ object ContentSurfaceRecognitionEngine {
                     // A caption or ordinary post may mention the word “reels”.
                     // Semantic labels alone are insufficient without a Reel-specific container.
                     if (!idMatch && !(labelMatch && reelContext)) return@forEach
-                    val player = id.contains("player") || id.contains("viewer") ||
+                    val hasReelIdentity = id.contains("reel") ||
+                        ancestors.contains("reel") || className.contains("reel")
+                    val hasPlayerIdentity = id.contains("player") || id.contains("viewer") ||
                         ancestors.contains("player") || ancestors.contains("viewer") ||
-                        className.contains("player")
+                        className.contains("player") || className.contains("viewer")
+                    // A generic Instagram video viewer is not a Reel player.
+                    val player = hasReelIdentity && hasPlayerIdentity
                     candidates += ContentSurfaceCandidate(
                         if (player) ContentSurface.INSTAGRAM_REELS_PLAYER else ContentSurface.INSTAGRAM_REEL_CARD,
                         buildList {
@@ -51,9 +55,13 @@ object ContentSurfaceRecognitionEngine {
                         ancestors.contains("carousel") || className.contains("shorts")
                     // Do not suppress a normal video merely because its title says “shorts”.
                     if (!idMatch && !(labelMatch && shortsContext)) return@forEach
-                    val player = id.contains("player") || id.contains("watch") ||
-                        ancestors.contains("player") || ancestors.contains("watch") ||
-                        className.contains("player")
+                    val hasShortsIdentity = id.contains("shorts") ||
+                        ancestors.contains("shorts") || className.contains("shorts")
+                    val hasPlayerIdentity = id.contains("player") ||
+                        ancestors.contains("player") || className.contains("player")
+                    // "watch" is used by ordinary YouTube video playback; it is
+                    // never sufficient evidence that the active player is Shorts.
+                    val player = hasShortsIdentity && hasPlayerIdentity
                     val width = signal.right - signal.left
                     val height = signal.bottom - signal.top
                     val wideScrollableContainer = signal.scrollable && width >= height * 1.2
