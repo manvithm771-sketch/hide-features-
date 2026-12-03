@@ -15,7 +15,7 @@ It does not hide, cover, click, redirect, block or otherwise change either targe
 - The service independently checks the saved consent flag before processing an event.
 - The service is configured for Instagram (com.instagram.android) and YouTube (com.google.android.youtube) only.
 - Visible text and content descriptions are read transiently to compare against exact feature labels. Raw text is not written to logs, preferences, files or network requests.
-- Diagnostics contain only target package, app version, event type, visited-node count, feature diagnostic ID, confidence and evidence codes.
+- Diagnostics contain only target package, app version, event type, visited-node count, feature diagnostic ID, confidence and evidence codes. A sanitized latest-result summary is stored locally so it can be viewed in the app; no raw screen text is stored.
 - No screenshot capture, MediaProjection, OCR, message collection or network transmission is implemented.
 - Unchecking consent and tapping the action revokes the local consent flag; the service stops processing subsequent events.
 
@@ -35,6 +35,7 @@ A candidate is emitted only at confidence 0.75 or higher. Exact labels alone are
 | Enable service in Android settings | Service receives events only from the two declared packages |
 | Open Instagram Home | Diagnostic output may identify Reels/Explore navigation candidates |
 | Open YouTube Home | Diagnostic output may identify Shorts navigation candidate |
+| Return to Hide Features and refresh diagnostics | Show only package, app version, node count, candidate IDs and confidence |
 | Open DMs, Stories, profiles, ordinary videos | No suppression; candidate false positives must be recorded |
 | Revoke consent | Subsequent events are ignored |
 | Open another app | No target-app inspection; no UI changes |
