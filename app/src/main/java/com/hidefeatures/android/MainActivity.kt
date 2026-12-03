@@ -77,13 +77,13 @@ class MainActivity : Activity() {
         })
 
         suppression = CheckBox(this).apply {
-            text = "Enable navigation suppression and selected-destination guard (Instagram Reels, Instagram Explore and YouTube Shorts)."
+            text = "Block short-form navigation destinations (Instagram Reels and YouTube Shorts)."
             isChecked = prefs().getBoolean(SUPPRESSION, false)
             setPadding(0, 18, 0, 8)
         }
         root.addView(suppression)
         contentSuppression = CheckBox(this).apply {
-            text = "Enable detected Reel / Shorts feed and player suppression (experimental)"
+            text = "Block detected Reels / Shorts cards, shelves and full-screen players"
             isChecked = prefs().getBoolean(CONTENT_SUPPRESSION, false)
             setPadding(0, 8, 0, 8)
         }
@@ -116,7 +116,7 @@ class MainActivity : Activity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "Navigation suppression and content-surface suppression are separate settings. Content suppression places touch-blocking covers over detected Reel / Shorts containers; it does not edit Instagram or YouTube's internal view hierarchy. Detection is still experimental and must be validated on your installed app versions."
+            text = "Navigation and content blocking are separate controls. Feed cards and shelves are blocked with touch-consuming covers; detected full-screen Reels and Shorts players are exited. Instagram Explore and ordinary posts, Stories, messages, and YouTube videos remain available. Coverage depends on the accessibility structures exposed by each app version."
             setTextColor(getColor(R.color.secondary_text))
             textSize = 13f
             setPadding(0, 8, 0, 8)
