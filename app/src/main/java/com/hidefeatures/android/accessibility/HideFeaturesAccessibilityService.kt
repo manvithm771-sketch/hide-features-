@@ -199,7 +199,8 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             clickable = clickable,
             scrollable = scrollable,
             bottomNavigationRegion = bottomNavigation,
-            left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom
+            left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom,
+            visible = node.isVisibleToUser
         )
     }
 
