@@ -17,11 +17,13 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
     private var playerGuardActive = false
     private var overlays: NavigationOverlayController? = null
     private var contentOverlays: ContentSurfaceOverlayController? = null
+    private var instagramStoriesOverlay: InstagramStoriesOverlayController? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         overlays = NavigationOverlayController(this)
         contentOverlays = ContentSurfaceOverlayController(this)
+        instagramStoriesOverlay = InstagramStoriesOverlayController(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -32,12 +34,14 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             playerGuardActive = false
             overlays?.clear()
             contentOverlays?.clear()
+            instagramStoriesOverlay?.clear()
             return
         }
         if (!pref(PREF_CONSENT)) {
             destinationGuardActive = false
             overlays?.clear()
             contentOverlays?.clear()
+            instagramStoriesOverlay?.clear()
             return
         }
         val now = SystemClock.elapsedRealtime()
@@ -82,12 +86,15 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {}
         }
         if (roots.isEmpty()) {
+            instagramStoriesOverlay?.clear()
             destinationGuardActive = false
             playerGuardActive = false
             overlays?.clear()
             contentOverlays?.clear()
             return
         }
+
+        if (pkg == IG) instagramStoriesOverlay?.update(roots) else instagramStoriesOverlay?.clear()
 
         val signals = mutableListOf<NodeSignal>()
         val contentSignals = mutableListOf<ContentNodeSignal>()
@@ -128,10 +135,11 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             val report = FeatureRecognitionEngine.recognize(signals, visited)
             val contentReport = ContentSurfaceRecognitionEngine.recognize(contentSignals)
             log(pkg, event.eventType, report, contentReport, structuralNodes)
-            // Explore remains available: only the Reels and Shorts destinations are blocked.
+            // Instagram Reels and Search navigation remain visible. The Instagram Stories tray
+            // is handled independently by InstagramStoriesOverlayController; YouTube Shorts
+            // navigation suppression remains unchanged.
             val targetTabs = report.candidates.filter {
-                it.feature == TargetFeature.INSTAGRAM_REELS_TAB ||
-                    it.feature == TargetFeature.YOUTUBE_SHORTS_TAB
+                it.feature == TargetFeature.YOUTUBE_SHORTS_TAB
             }
             val selectedDestination = targetTabs.firstOrNull { it.isSelected }
             if (pref(PREF_SUPPRESSION) && selectedDestination != null) {
@@ -461,12 +469,14 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         playerGuardActive = false
         overlays?.clear()
         contentOverlays?.clear()
+        instagramStoriesOverlay?.clear()
     }
 
     override fun onDestroy() {
         destinationGuardActive = false
         overlays?.clear()
         contentOverlays?.clear()
+        instagramStoriesOverlay?.clear()
         super.onDestroy()
     }
 
