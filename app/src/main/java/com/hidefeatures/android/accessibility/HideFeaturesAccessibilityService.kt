@@ -157,7 +157,8 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
 
         val feature = when (pkg) {
             IG -> when {
-                id.contains("reel") || text == "reels" || description == "reels" ->
+                id.contains("reel") || id.endsWith(":clips_tab") ||
+                    text == "reels" || description == "reels" ->
                     TargetFeature.INSTAGRAM_REELS_TAB
                 id.contains("explore") || text == "explore" || description == "explore" ->
                     TargetFeature.INSTAGRAM_EXPLORE_TAB
@@ -169,7 +170,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         } ?: return null
 
         val hasId = when (feature) {
-            TargetFeature.INSTAGRAM_REELS_TAB -> id.contains("reel")
+            TargetFeature.INSTAGRAM_REELS_TAB -> id.contains("reel") || id.endsWith(":clips_tab")
             TargetFeature.INSTAGRAM_EXPLORE_TAB -> id.contains("explore")
             TargetFeature.YOUTUBE_SHORTS_TAB -> id.contains("short")
         }
@@ -217,7 +218,8 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         // Avoid walking parent chains for the many unrelated clickable nodes in
         // the host app. Only nodes carrying an explicit Reel/Shorts identity
         // are eligible to seed a content-surface match.
-        val hasShortFormId = idLower.contains("reel") || idLower.contains("short")
+        val hasShortFormId = idLower.contains("reel") || idLower.contains("short") ||
+            (pkg == IG && idLower.endsWith(":clips_viewer_view_pager"))
         if (!hasShortFormId && semanticKinds.isEmpty()) return null
         val parent = try { node.parent } catch (_: Exception) { null }
         val clickable = node.isClickable || parent?.isClickable == true
