@@ -4,7 +4,7 @@ A native Android app project for building local, on-device controls that reduce 
 
 ## Current milestone
 
-**Phase 2: Recognition-only prototype.** The app now contains an opt-in AccessibilityService and a conservative first-pass detector for Instagram Reels, Instagram Explore and YouTube Shorts navigation candidates. It does not hide, cover, click, redirect or block anything yet. CI and physical-device validation are pending.
+**Phase 2: Recognition-only prototype.** The app now contains an opt-in AccessibilityService and a conservative first-pass detector for Instagram Reels, Instagram Explore and YouTube Shorts navigation candidates. It does not hide, cover, click, redirect or block anything yet. CI build and unit tests have passed; physical-device validation is pending.
 
 ## Build
 
