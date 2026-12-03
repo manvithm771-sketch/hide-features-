@@ -198,10 +198,19 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val id = node.viewIdResourceName.orEmpty()
         val idLower = id.lowercase(Locale.ROOT)
         val className = node.className?.toString().orEmpty()
-        val rawLabel = (node.text?.toString().orEmpty() + " " +
-            node.contentDescription?.toString().orEmpty()).lowercase(Locale.ROOT)
+        val rawText = node.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val rawDescription = node.contentDescription?.toString()?.trim()
+            ?.lowercase(Locale.ROOT).orEmpty()
+        val rawLabel = "$rawText $rawDescription"
         val tokens = Regex("[a-z0-9]+").findAll(rawLabel).map { it.value }.toSet()
         val semanticKinds = tokens.intersect(CONTENT_TERMS)
+        val exactShortFormLabel = if (pkg == IG) {
+            rawText == "reel" || rawText == "reels" ||
+                rawDescription == "reel" || rawDescription == "reels"
+        } else {
+            rawText == "short" || rawText == "shorts" ||
+                rawDescription == "short" || rawDescription == "shorts"
+        }
         // Avoid walking parent chains for the many unrelated clickable nodes in
         // the host app. Only nodes carrying an explicit Reel/Shorts identity
         // are eligible to seed a content-surface match.
@@ -229,7 +238,8 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             scrollable = scrollable,
             bottomNavigationRegion = bottomNavigation,
             left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom,
-            visible = node.isVisibleToUser
+            visible = node.isVisibleToUser,
+            exactShortFormLabel = exactShortFormLabel
         )
     }
 

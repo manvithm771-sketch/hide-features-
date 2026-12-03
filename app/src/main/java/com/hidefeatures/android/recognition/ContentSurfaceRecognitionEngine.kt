@@ -25,12 +25,14 @@ object ContentSurfaceRecognitionEngine {
                 INSTAGRAM -> {
                     val idMatch = id.contains("reel")
                     val labelMatch = signal.semanticKinds.any { it == "reel" || it == "reels" }
+                    val exactLabelMatch = signal.exactShortFormLabel
                     val reelContext = ancestors.contains("reel") || className.contains("reel")
-                    // A caption or ordinary post may mention the word “reels”.
-                    // Semantic labels alone are insufficient without a Reel-specific container.
-                    if (!idMatch && !(labelMatch && reelContext)) return@forEach
-                    val hasReelIdentity = id.contains("reel") ||
-                        ancestors.contains("reel") || className.contains("reel")
+                    // Exact standalone Reel badges inside clickable cards are valid signals
+                    // even when the app uses opaque container IDs. Caption sentences remain ignored.
+                    if (!idMatch && !(labelMatch && reelContext) &&
+                        !(exactLabelMatch && signal.clickable)) return@forEach
+                    val hasReelIdentity = idMatch || ancestors.contains("reel") ||
+                        className.contains("reel") || exactLabelMatch
                     val hasPlayerIdentity = id.contains("player") || id.contains("viewer") ||
                         ancestors.contains("player") || ancestors.contains("viewer") ||
                         className.contains("player") || className.contains("viewer")
@@ -51,12 +53,15 @@ object ContentSurfaceRecognitionEngine {
                 YOUTUBE -> {
                     val idMatch = id.contains("shorts")
                     val labelMatch = "shorts" in signal.semanticKinds
+                    val exactLabelMatch = signal.exactShortFormLabel
                     val shortsContext = ancestors.contains("shorts") || ancestors.contains("shelf") ||
                         ancestors.contains("carousel") || className.contains("shorts")
-                    // Do not suppress a normal video merely because its title says “shorts”.
-                    if (!idMatch && !(labelMatch && shortsContext)) return@forEach
-                    val hasShortsIdentity = id.contains("shorts") ||
-                        ancestors.contains("shorts") || className.contains("shorts")
+                    // Exact standalone Shorts badges on clickable results remain detectable
+                    // when YouTube uses opaque container IDs. Titles mentioning Shorts are not.
+                    if (!idMatch && !(labelMatch && shortsContext) &&
+                        !(exactLabelMatch && signal.clickable)) return@forEach
+                    val hasShortsIdentity = idMatch || ancestors.contains("shorts") ||
+                        className.contains("shorts") || exactLabelMatch
                     val hasPlayerIdentity = id.contains("player") ||
                         ancestors.contains("player") || className.contains("player")
                     // "watch" is used by ordinary YouTube video playback; it is

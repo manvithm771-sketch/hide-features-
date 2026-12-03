@@ -102,6 +102,24 @@ class ContentSurfaceRecognitionEngineTest {
         assertTrue(report.candidates.isEmpty())
     }
 
+    @Test fun identifiesInstagramReelBadgeInsideOpaqueClickablePostContainer() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.instagram.android",
+                ancestorPath = "home:FrameLayout <- post_card:ViewGroup",
+                clickable = true, exactShortFormLabel = true)
+        ))
+        assertEquals(ContentSurface.INSTAGRAM_REEL_CARD, report.candidates.single().surface)
+    }
+
+    @Test fun identifiesYoutubeShortsBadgeInsideOpaqueSearchResultContainer() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube",
+                ancestorPath = "search_results:RecyclerView <- result_card:ViewGroup",
+                clickable = true, exactShortFormLabel = true)
+        ))
+        assertEquals(ContentSurface.YOUTUBE_SHORTS_RESULT, report.candidates.single().surface)
+    }
+
     @Test fun ignoresYoutubeVideoTitleMentioningShortsWithoutShortsContainer() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
             signal("com.google.android.youtube", semanticKinds = setOf("shorts"),
@@ -147,9 +165,11 @@ class ContentSurfaceRecognitionEngineTest {
         scrollable: Boolean = false,
         bottomNavigationRegion: Boolean = false,
         bounds: IntArray = intArrayOf(0, 100, 400, 600),
-        visible: Boolean = true
+        visible: Boolean = true,
+        exactShortFormLabel: Boolean = false
     ) = ContentNodeSignal(
         packageName, resourceId, className, ancestorPath, semanticKinds, clickable,
-        scrollable, bottomNavigationRegion, bounds[0], bounds[1], bounds[2], bounds[3], visible
+        scrollable, bottomNavigationRegion, bounds[0], bounds[1], bounds[2], bounds[3], visible,
+        exactShortFormLabel
     )
 }
