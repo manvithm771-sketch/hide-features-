@@ -14,6 +14,7 @@ import java.util.Locale
 class HideFeaturesAccessibilityService : AccessibilityService() {
     private var lastProcessedAt = 0L
     private var destinationGuardActive = false
+    private var playerGuardActive = false
     private var overlays: NavigationOverlayController? = null
     private var contentOverlays: ContentSurfaceOverlayController? = null
 
@@ -28,6 +29,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString()
         if (pkg != IG && pkg != YT) {
             destinationGuardActive = false
+            playerGuardActive = false
             overlays?.clear()
             contentOverlays?.clear()
             return
@@ -85,9 +87,9 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             val report = FeatureRecognitionEngine.recognize(signals, visited)
             val contentReport = ContentSurfaceRecognitionEngine.recognize(contentSignals)
             log(pkg, event.eventType, report, contentReport, structuralNodes)
+            // Explore remains available: only the Reels and Shorts destinations are blocked.
             val targetTabs = report.candidates.filter {
                 it.feature == TargetFeature.INSTAGRAM_REELS_TAB ||
-                    it.feature == TargetFeature.INSTAGRAM_EXPLORE_TAB ||
                     it.feature == TargetFeature.YOUTUBE_SHORTS_TAB
             }
             val selectedDestination = targetTabs.firstOrNull { it.isSelected }
@@ -102,8 +104,28 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             }
             if (pref(PREF_SUPPRESSION)) overlays?.show(targetTabs) else overlays?.clear()
             if (pref(PREF_CONTENT_SUPPRESSION)) {
-                contentOverlays?.show(contentReport.candidates)
+                // A full-screen short-form player is exited instead of merely covered.
+                // Feed cards and shelves continue to use measured, touch-consuming covers.
+                val playerDetected = contentReport.candidates.any {
+                    it.surface == ContentSurface.INSTAGRAM_REELS_PLAYER ||
+                        it.surface == ContentSurface.YOUTUBE_SHORTS_PLAYER
+                }
+                var playerExited = false
+                if (playerDetected && !playerGuardActive) {
+                    playerExited = performGlobalAction(GLOBAL_ACTION_BACK)
+                    Log.d(TAG, "short_form_player_guard back=$playerExited")
+                }
+                playerGuardActive = playerDetected && (playerExited || playerGuardActive)
+                val feedSurfaces = if (playerExited) {
+                    contentReport.candidates.filter {
+                        it.surface != ContentSurface.INSTAGRAM_REELS_PLAYER &&
+                            it.surface != ContentSurface.YOUTUBE_SHORTS_PLAYER
+                    }
+                } else contentReport.candidates
+                contentOverlays?.show(feedSurfaces)
+                if (!playerDetected) playerGuardActive = false
             } else {
+                playerGuardActive = false
                 contentOverlays?.clear()
             }
         }
@@ -175,23 +197,8 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val parent = try { node.parent } catch (_: Exception) { null }
         val clickable = node.isClickable || parent?.isClickable == true
         val scrollable = node.isScrollable || parent?.isScrollable == true
-        val bounds = Rect()
-        try {
-            val parentBounds = Rect()
-            val parentCanRepresentSurface = if (parent != null) {
-                parent.getBoundsInScreen(parentBounds)
-                parent.isClickable ||
-                    (parent.isScrollable && parentBounds.width() >= parentBounds.height() * 1.2)
-            } else {
-                false
-            }
-            if (parentCanRepresentSurface) bounds.set(parentBounds)
-            else node.getBoundsInScreen(bounds)
-        } catch (_: Exception) {
-            try { node.getBoundsInScreen(bounds) } catch (_: Exception) {}
-        } finally {
-            try { parent?.recycle() } catch (_: Exception) {}
-        }
+        val bounds = resolveShortFormContainerBounds(node, pkg)
+        try { parent?.recycle() } catch (_: Exception) {}
         val metrics = resources.displayMetrics
         val navigationWidth = bounds.width() <= metrics.widthPixels * 0.40 ||
             bounds.width() >= metrics.widthPixels * 0.80
@@ -211,6 +218,57 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom,
             visible = node.isVisibleToUser
         )
+    }
+
+    /**
+     * Walks up the accessibility hierarchy to find the actual short-form container.
+     * The leaf label's bounds are often only the size of a text/icon child; covering
+     * that rectangle would leave most of the Reel/Shorts card interactive.
+     */
+    private fun resolveShortFormContainerBounds(
+        node: AccessibilityNodeInfo,
+        pkg: String
+    ): Rect {
+        val token = if (pkg == IG) "reel" else "short"
+        val screen = Rect(0, 0, resources.displayMetrics.widthPixels,
+            resources.displayMetrics.heightPixels)
+        val best = Rect()
+        var bestArea = 0L
+        var current = try { node.parent } catch (_: Exception) { null }
+        var depth = 0
+        while (current != null && depth < 7) {
+            val id = current.viewIdResourceName.orEmpty().lowercase(Locale.ROOT)
+            val cls = current.className?.toString().orEmpty().lowercase(Locale.ROOT)
+            val isShortFormContainer = id.contains(token) ||
+                (pkg == YT && (id.contains("shelf") || id.contains("carousel")) &&
+                    cls.contains("recycler")) ||
+                (pkg == IG && cls.contains("reel"))
+            if (isShortFormContainer) {
+                val rect = Rect()
+                try { current.getBoundsInScreen(rect) } catch (_: Exception) {}
+                if (rect.intersect(screen)) {
+                    val area = rect.width().toLong() * rect.height().toLong()
+                    val screenArea = screen.width().toLong() * screen.height().toLong()
+                    // Reject a generic full-screen root; retain a near-full-screen
+                    // player only when its own resource/class identifies that surface.
+                    val isPlayer = id.contains("player") || id.contains("viewer") ||
+                        cls.contains("player") || cls.contains("viewer")
+                    if (area > bestArea && (area < screenArea * 0.92 || isPlayer)) {
+                        best.set(rect)
+                        bestArea = area
+                    }
+                }
+            }
+            val next = try { current.parent } catch (_: Exception) { null }
+            try { current.recycle() } catch (_: Exception) {}
+            current = next
+            depth++
+        }
+        try { current?.recycle() } catch (_: Exception) {}
+        if (bestArea > 0L) return best
+        val fallback = Rect()
+        try { node.getBoundsInScreen(fallback) } catch (_: Exception) {}
+        return fallback
     }
 
     private fun structuralNode(node: AccessibilityNodeInfo, depth: Int): StructuralNode? {
@@ -296,6 +354,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         destinationGuardActive = false
+        playerGuardActive = false
         overlays?.clear()
         contentOverlays?.clear()
     }
@@ -341,8 +400,8 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         private const val PREF_CONSENT = "accessibility_consent"
         private const val PREF_SUPPRESSION = "navigation_suppression_enabled"
         private const val PREF_CONTENT_SUPPRESSION = "content_suppression_enabled"
-        private const val MAX_NODES = 600
-        private const val MAX_DEPTH = 24
+        private const val MAX_NODES = 1200
+        private const val MAX_DEPTH = 30
         private const val MAX_STRUCTURAL_NODES = 80
         private const val MAX_STRUCTURE_CHARS = 12000
         private const val MAX_ACTIONS = 8
