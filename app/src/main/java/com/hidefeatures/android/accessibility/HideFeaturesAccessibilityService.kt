@@ -47,6 +47,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             root?.recycle()
             destinationGuardActive = false
             overlays?.clear()
+            contentOverlays?.clear()
             return
         }
 
