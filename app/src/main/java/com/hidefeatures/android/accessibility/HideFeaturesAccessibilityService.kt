@@ -41,7 +41,14 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             return
         }
         val now = SystemClock.elapsedRealtime()
-        if (now - lastProcessedAt < 250) return
+        val minimumInterval = when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> 0L
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> SCROLL_SCAN_INTERVAL_MS
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> CONTENT_SCAN_INTERVAL_MS
+            else -> DEFAULT_SCAN_INTERVAL_MS
+        }
+        if (now - lastProcessedAt < minimumInterval) return
         lastProcessedAt = now
 
         val root = rootInActiveWindow
@@ -411,6 +418,9 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         private const val PREF_SUPPRESSION = "navigation_suppression_enabled"
         private const val PREF_CONTENT_SUPPRESSION = "content_suppression_enabled"
         private const val MIN_CONTAINER_AREA = 18_000L
+        private const val SCROLL_SCAN_INTERVAL_MS = 90L
+        private const val CONTENT_SCAN_INTERVAL_MS = 180L
+        private const val DEFAULT_SCAN_INTERVAL_MS = 250L
         private const val MAX_NODES = 1200
         private const val MAX_DEPTH = 30
         private const val MAX_STRUCTURAL_NODES = 80
