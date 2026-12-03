@@ -209,7 +209,10 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
                 rawDescription == "reel" || rawDescription == "reels"
         } else {
             rawText == "short" || rawText == "shorts" ||
-                rawDescription == "short" || rawDescription == "shorts"
+                rawDescription == "short" || rawDescription == "shorts" ||
+                // YouTube exposes Shorts feed cards as opaque buttons whose
+                // content description is tokenized as "short, play".
+                (tokens.contains("short") && tokens.contains("play"))
         }
         // Avoid walking parent chains for the many unrelated clickable nodes in
         // the host app. Only nodes carrying an explicit Reel/Shorts identity
@@ -444,7 +447,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         private const val MAX_ACTIONS = 8
         private const val MAX_ANCESTORS = 5
         private const val MAX_ANCESTOR_PATH_CHARS = 350
-        private val CONTENT_TERMS = setOf("reel", "reels", "shorts")
+        private val CONTENT_TERMS = setOf("reel", "reels", "short", "shorts")
         private val LABEL_KEYWORDS = listOf(
             "reel", "reels", "short", "shorts", "explore", "search", "video",
             "media", "story", "stories", "feed", "message", "direct", "suggested",

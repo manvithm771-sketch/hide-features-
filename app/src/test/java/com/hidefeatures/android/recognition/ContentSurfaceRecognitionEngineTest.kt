@@ -120,6 +120,15 @@ class ContentSurfaceRecognitionEngineTest {
         assertEquals(ContentSurface.YOUTUBE_SHORTS_RESULT, report.candidates.single().surface)
     }
 
+    @Test fun identifiesYoutubeShortsCardWithCombinedShortAndPlayDescription() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube",
+                semanticKinds = setOf("short"), clickable = true,
+                ancestorPath = "results:RecyclerView <- opaque_button:ViewGroup")
+        ))
+        assertEquals(ContentSurface.YOUTUBE_SHORTS_RESULT, report.candidates.single().surface)
+    }
+
     @Test fun ignoresYoutubeVideoTitleMentioningShortsWithoutShortsContainer() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
             signal("com.google.android.youtube", semanticKinds = setOf("shorts"),
