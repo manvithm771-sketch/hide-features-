@@ -168,6 +168,25 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             "unknown"
         }
 
+        val candidateSummary = if (report.candidates.isEmpty()) {
+            "none"
+        } else {
+            report.candidates.joinToString(", ") { candidate ->
+                candidate.feature.diagnosticId + " (" +
+                    String.format(Locale.US, "%.2f", candidate.confidence) + ")"
+            }
+        }
+
+        // Persist only sanitized recognition metadata for the on-device diagnostics panel.
+        getSharedPreferences(DIAGNOSTICS_PREFS_NAME, MODE_PRIVATE).edit()
+            .putString("package", packageName)
+            .putString("version", version)
+            .putInt("event_type", eventType)
+            .putInt("node_count", report.visitedNodeCount)
+            .putString("candidates", candidateSummary)
+            .putLong("updated_at", System.currentTimeMillis())
+            .apply()
+
         if (report.candidates.isEmpty()) {
             Log.d(
                 LOG_TAG,
@@ -195,6 +214,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
     companion object {
         private const val LOG_TAG = "HideFeaturesRecognition"
         private const val PREFS_NAME = "hide_features_privacy"
+        private const val DIAGNOSTICS_PREFS_NAME = "hide_features_diagnostics"
         private const val PREF_ACCESSIBILITY_CONSENT = "accessibility_consent"
         private const val INSTAGRAM_PACKAGE = "com.instagram.android"
         private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
