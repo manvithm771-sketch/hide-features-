@@ -28,6 +28,25 @@ class ContentSurfaceRecognitionEngineTest {
         assertEquals(ContentSurface.YOUTUBE_SHORTS_SHELF, report.candidates.single().surface)
     }
 
+    @Test fun identifiesWideScrollableShortsShelf() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube", resourceId = "shorts_item",
+                clickable = true, scrollable = true,
+                bounds = intArrayOf(0, 100, 400, 260))
+        ))
+        assertEquals(ContentSurface.YOUTUBE_SHORTS_SHELF, report.candidates.single().surface)
+    }
+
+    @Test fun doesNotClassifyVerticalRecyclerAsWholeShortsShelf() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube", resourceId = "shorts_item",
+                ancestorPath = "home:FrameLayout <- feed_recycler:RecyclerView",
+                clickable = true, scrollable = true,
+                bounds = intArrayOf(0, 100, 400, 820))
+        ))
+        assertEquals(ContentSurface.YOUTUBE_SHORTS_RESULT, report.candidates.single().surface)
+    }
+
     @Test fun identifiesYoutubeShortsPlayer() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
             signal("com.google.android.youtube", resourceId = "shorts_player",
