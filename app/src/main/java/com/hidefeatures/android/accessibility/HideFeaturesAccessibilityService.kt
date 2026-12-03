@@ -145,6 +145,10 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         )
     }
 
+    /**
+     * Captures structure and boolean accessibility traits only. It never stores
+     * visible text, descriptions, captions, usernames, messages or entered values.
+     */
     private fun structuralNode(node: AccessibilityNodeInfo, depth: Int): StructuralNode? {
         val id = node.viewIdResourceName.orEmpty()
         val className = node.className?.toString().orEmpty()
@@ -155,14 +159,57 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val idLower = id.lowercase(Locale.ROOT)
         val relevantId = STRUCTURE_KEYWORDS.any { idLower.contains(it) }
         val relevantClass = className.contains("RecyclerView", true) ||
-            className.contains("ViewPager", true) || className.contains("Compose", true)
+            className.contains("ViewPager", true) ||
+            className.contains("Compose", true)
         if (!relevantId && labelKinds.isEmpty() && !node.isScrollable && !relevantClass) return null
+
         val bounds = Rect()
         try { node.getBoundsInScreen(bounds) } catch (_: Exception) {}
+        val area = (bounds.width().toLong().coerceAtLeast(0L) *
+            bounds.height().toLong().coerceAtLeast(0L))
+        val actionIds = try {
+            node.actionList.map { it.id }.distinct().sorted().take(MAX_ACTIONS)
+        } catch (_: Exception) { emptyList() }
+
         return StructuralNode(
-            id.take(120), className.take(100), labelKinds, depth, node.isClickable,
-            node.isScrollable, node.childCount, bounds.left, bounds.top, bounds.right, bounds.bottom
+            viewId = id.take(120),
+            className = className.take(100),
+            ancestorPath = ancestorPath(node),
+            labelKinds = labelKinds,
+            depth = depth,
+            clickable = node.isClickable,
+            scrollable = node.isScrollable,
+            focusable = node.isFocusable,
+            selected = node.isSelected,
+            enabled = node.isEnabled,
+            visible = node.isVisibleToUser,
+            hasText = !node.text.isNullOrEmpty(),
+            hasDescription = !node.contentDescription.isNullOrEmpty(),
+            childCount = node.childCount,
+            area = area,
+            actionIds = actionIds,
+            left = bounds.left,
+            top = bounds.top,
+            right = bounds.right,
+            bottom = bounds.bottom
         )
+    }
+
+    private fun ancestorPath(node: AccessibilityNodeInfo): String {
+        val parts = mutableListOf<String>()
+        var current = try { node.parent } catch (_: Exception) { null }
+        var depth = 0
+        while (current != null && depth < MAX_ANCESTORS) {
+            val id = current.viewIdResourceName.orEmpty().substringAfterLast(":id/")
+            val cls = current.className?.toString().orEmpty().substringAfterLast('.')
+            parts.add((id.ifBlank { "-" } + ":" + cls).take(100))
+            val next = try { current.parent } catch (_: Exception) { null }
+            try { current.recycle() } catch (_: Exception) {}
+            current = next
+            depth++
+        }
+        try { current?.recycle() } catch (_: Exception) {}
+        return parts.joinToString(" <- ").take(MAX_ANCESTOR_PATH_CHARS)
     }
 
     private fun pref(key: String) =
@@ -201,17 +248,43 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
     }
 
     private data class StructuralNode(
-        val viewId: String, val className: String, val labelKinds: List<String>,
-        val depth: Int, val clickable: Boolean, val scrollable: Boolean, val childCount: Int,
-        val left: Int, val top: Int, val right: Int, val bottom: Int
+        val viewId: String,
+        val className: String,
+        val ancestorPath: String,
+        val labelKinds: List<String>,
+        val depth: Int,
+        val clickable: Boolean,
+        val scrollable: Boolean,
+        val focusable: Boolean,
+        val selected: Boolean,
+        val enabled: Boolean,
+        val visible: Boolean,
+        val hasText: Boolean,
+        val hasDescription: Boolean,
+        val childCount: Int,
+        val area: Long,
+        val actionIds: List<Int>,
+        val left: Int,
+        val top: Int,
+        val right: Int,
+        val bottom: Int
     ) {
-        val priority get() = (if (viewId.isNotBlank()) 3 else 0) +
-            (if (labelKinds.isNotEmpty()) 3 else 0) + (if (scrollable) 2 else 0) +
-            (if (clickable) 1 else 0)
+        val priority: Int
+            get() = (if (viewId.isNotBlank()) 3 else 0) +
+                (if (labelKinds.isNotEmpty()) 3 else 0) +
+                (if (scrollable) 2 else 0) +
+                (if (clickable) 1 else 0) +
+                (if (area > 100_000L) 1 else 0)
+
         fun toDiagnosticLine(): String {
             val id = viewId.ifBlank { "(no-id)" }
             val labels = labelKinds.joinToString(",").ifBlank { "-" }
-            return "d=$depth id=$id class=$className labels=$labels click=$clickable scroll=$scrollable children=$childCount bounds=$left,$top,$right,$bottom"
+            val ancestors = ancestorPath.ifBlank { "-" }
+            val actions = actionIds.joinToString(",").ifBlank { "-" }
+            return "d=$depth id=$id class=$className parentPath=$ancestors labels=$labels " +
+                "click=$clickable scroll=$scrollable focus=$focusable selected=$selected " +
+                "enabled=$enabled visible=$visible hasText=$hasText hasDesc=$hasDescription " +
+                "children=$childCount area=$area actions=$actions bounds=$left,$top,$right,$bottom"
         }
     }
 
@@ -223,11 +296,21 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         private const val DIAG = "hide_features_diagnostics"
         private const val PREF_CONSENT = "accessibility_consent"
         private const val PREF_SUPPRESSION = "navigation_suppression_enabled"
-        private const val MAX_NODES = 350
-        private const val MAX_DEPTH = 18
-        private const val MAX_STRUCTURAL_NODES = 45
-        private const val MAX_STRUCTURE_CHARS = 7000
-        private val LABEL_KEYWORDS = listOf("reel", "reels", "explore", "search", "video", "media", "story", "stories", "feed", "message", "direct", "suggested")
-        private val STRUCTURE_KEYWORDS = listOf("reel", "explore", "search", "video", "media", "story", "feed", "direct", "message", "suggest", "grid")
+        private const val MAX_NODES = 600
+        private const val MAX_DEPTH = 24
+        private const val MAX_STRUCTURAL_NODES = 80
+        private const val MAX_STRUCTURE_CHARS = 12000
+        private const val MAX_ACTIONS = 8
+        private const val MAX_ANCESTORS = 5
+        private const val MAX_ANCESTOR_PATH_CHARS = 350
+        private val LABEL_KEYWORDS = listOf(
+            "reel", "reels", "short", "shorts", "explore", "search", "video",
+            "media", "story", "stories", "feed", "message", "direct", "suggested",
+            "shelf", "carousel", "sponsored", "live", "watch", "play", "post"
+        )
+        private val STRUCTURE_KEYWORDS = listOf(
+            "reel", "short", "explore", "search", "video", "media", "story",
+            "feed", "direct", "message", "suggest", "grid", "shelf", "carousel"
+        )
     }
 }

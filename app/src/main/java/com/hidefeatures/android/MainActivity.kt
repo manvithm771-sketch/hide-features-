@@ -101,7 +101,7 @@ class MainActivity : Activity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "Current build suppresses recognized navigation controls and returns from selected Reels, Explore and Shorts destinations. Instagram Home-feed Reels, YouTube Shorts shelves/search/player and alternate entry paths are not yet fully filtered. The structural report below helps identify the actual content containers before enabling those filters."
+            text = "Current build suppresses recognized navigation controls and returns from selected Reels, Explore and Shorts destinations. Feed-level content filtering is not yet active. The expanded structure report records hierarchy paths and accessibility traits, but never saves the underlying screen text."
             setTextColor(getColor(R.color.secondary_text))
             textSize = 13f
             setPadding(0, 8, 0, 8)
@@ -132,18 +132,15 @@ class MainActivity : Activity() {
         }
         root.addView(structureDiagnostics)
         root.addView(Button(this).apply {
-            text = "Copy structural report"
+            text = "Copy complete diagnostic report"
             setOnClickListener {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(
-                    ClipData.newPlainText(
-                        "Hide Features structural report",
-                        structureDiagnostics.text
-                    )
+                    ClipData.newPlainText("Hide Features diagnostic report", completeReport())
                 )
                 Toast.makeText(
                     this@MainActivity,
-                    "Structural report copied.",
+                    "Complete diagnostic report copied.",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -192,8 +189,23 @@ class MainActivity : Activity() {
         }
         structureDiagnostics.text = data.getString(
             "structure_summary",
-            "No structural report yet. Open Instagram, visit Home, Explore and Reels, then return here and refresh."
+            "No structural report yet. Open the target screen in Instagram or YouTube, then return here and refresh."
         )
+    }
+
+    private fun completeReport(): String {
+        val data = getSharedPreferences(DIAGNOSTICS, MODE_PRIVATE)
+        return buildString {
+            appendLine("Hide Features structural reconnaissance")
+            appendLine("Package: " + data.getString("package", "unknown"))
+            appendLine("Version: " + data.getString("version", "unknown"))
+            appendLine("Event type: " + data.getInt("event_type", -1))
+            appendLine("Nodes inspected: " + data.getInt("node_count", 0))
+            appendLine("Candidates: " + data.getString("candidates", "none"))
+            appendLine("Updated at: " + data.getLong("updated_at", 0L))
+            appendLine()
+            append(data.getString("structure_summary", "No structural snapshot recorded."))
+        }
     }
 
     private fun isServiceEnabled(): Boolean {
