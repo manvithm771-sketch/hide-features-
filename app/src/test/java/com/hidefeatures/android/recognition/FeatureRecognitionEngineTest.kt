@@ -20,10 +20,20 @@ class FeatureRecognitionEngineTest {
     @Test
     fun resourceIdAndClickableNodeIsRecognized() {
         val report = FeatureRecognitionEngine.recognize(
-            listOf(NodeSignal(TargetFeature.YOUTUBE_SHORTS_TAB, true, false, true, false)),
+            listOf(NodeSignal(TargetFeature.YOUTUBE_SHORTS_TAB, true, false, true, true)),
             8
         )
         assertEquals(1, report.candidates.size)
+    }
+
+
+    @Test
+    fun resourceIdOutsideBottomNavigationIsIgnored() {
+        val report = FeatureRecognitionEngine.recognize(
+            listOf(NodeSignal(TargetFeature.YOUTUBE_SHORTS_TAB, true, false, true, false)),
+            8
+        )
+        assertTrue(report.candidates.isEmpty())
     }
 
     @Test
