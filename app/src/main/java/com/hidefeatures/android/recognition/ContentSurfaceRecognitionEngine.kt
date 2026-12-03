@@ -23,11 +23,11 @@ object ContentSurfaceRecognitionEngine {
             // These native player roots may not themselves expose click/scroll actions.
             val nativeInstagramClipsViewer =
                 signal.packageName == INSTAGRAM &&
-                    id.endsWith(":clips_viewer_view_pager") &&
+                    id.endsWith("/clips_viewer_view_pager") &&
                     className.contains("viewpager")
             val nativeYoutubeShortsPlayer =
                 signal.packageName == YOUTUBE &&
-                    id.endsWith(":reel_recycler") &&
+                    id.endsWith("/reel_recycler") &&
                     className.contains("recyclerview")
             if (!signal.clickable && !signal.scrollable &&
                 !nativeInstagramClipsViewer && !nativeYoutubeShortsPlayer) return@forEach
