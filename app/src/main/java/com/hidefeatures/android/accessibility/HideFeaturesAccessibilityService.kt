@@ -270,6 +270,25 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val clickable = node.isClickable || parent?.isClickable == true
         val scrollable = node.isScrollable || parent?.isScrollable == true
         val bounds = resolveShortFormContainerBounds(node, pkg)
+        // Some versions expose the native player root but report an empty or
+        // near-zero rectangle. These exact player IDs are unambiguous, so use the
+        // app viewport as the blocking rectangle instead of silently leaving the
+        // full-screen player interactive.
+        val nativeFullScreenPlayer = (pkg == IG && (
+            idLower.endsWith("/clips_viewer_view_pager") ||
+                idLower.endsWith("/clips_viewer_container") ||
+                idLower.endsWith("/clips_viewer_video_layout")
+        )) || (pkg == YT && (
+            idLower.endsWith("/reel_recycler") ||
+                idLower.endsWith("/reel_player_page_container") ||
+                idLower.endsWith("/reel_watch_fragment_root")
+        ))
+        if (nativeFullScreenPlayer &&
+            (bounds.width() < MIN_PLAYER_EDGE_PX || bounds.height() < MIN_PLAYER_EDGE_PX)
+        ) {
+            bounds.set(0, 0, resources.displayMetrics.widthPixels,
+                resources.displayMetrics.heightPixels)
+        }
         try { parent?.recycle() } catch (_: Exception) {}
         val metrics = resources.displayMetrics
         val navigationWidth = bounds.width() <= metrics.widthPixels * 0.40 ||
@@ -484,6 +503,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         private const val PREF_SUPPRESSION = "navigation_suppression_enabled"
         private const val PREF_CONTENT_SUPPRESSION = "content_suppression_enabled"
         private const val BOTTOM_NAVIGATION_THRESHOLD = 0.78
+        private const val MIN_PLAYER_EDGE_PX = 72
         private const val MIN_CONTAINER_AREA = 18_000L
         private const val SCROLL_SCAN_INTERVAL_MS = 90L
         private const val CONTENT_SCAN_INTERVAL_MS = 180L
