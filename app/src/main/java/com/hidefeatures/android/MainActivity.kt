@@ -17,6 +17,7 @@ import com.hidefeatures.android.accessibility.HideFeaturesAccessibilityService
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var consentCheckBox: CheckBox
+    private lateinit var diagnosticsText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +41,25 @@ class MainActivity : Activity() {
             textSize = 15f
             gravity = Gravity.CENTER
             setPadding(0, 20, 0, 24)
+        }
+
+        diagnosticsText = TextView(this).apply {
+            text = "No recognition result yet. Enable the service, open Instagram or YouTube, then return here."
+            setTextColor(getColor(R.color.secondary_text))
+            textSize = 13f
+            setPadding(0, 12, 0, 24)
+        }
+
+        val diagnosticsTitle = TextView(this).apply {
+            text = "Last local recognition result"
+            setTextColor(getColor(R.color.primary_text))
+            textSize = 18f
+            setPadding(0, 24, 0, 0)
+        }
+
+        val refreshDiagnosticsButton = Button(this).apply {
+            text = "Refresh diagnostics"
+            setOnClickListener { refreshDiagnostics() }
         }
 
         val disclosureTitle = TextView(this).apply {
@@ -97,6 +117,9 @@ class MainActivity : Activity() {
         content.addView(consentCheckBox)
         content.addView(settingsButton)
         content.addView(note)
+        content.addView(diagnosticsTitle)
+        content.addView(diagnosticsText)
+        content.addView(refreshDiagnosticsButton)
         setContentView(content)
     }
 
@@ -116,6 +139,31 @@ class MainActivity : Activity() {
         if (::consentCheckBox.isInitialized) {
             consentCheckBox.isChecked = consent
         }
+        if (::diagnosticsText.isInitialized) {
+            refreshDiagnostics()
+        }
+    }
+
+    private fun refreshDiagnostics() {
+        val data = getSharedPreferences("hide_features_diagnostics", MODE_PRIVATE)
+        val packageName = data.getString("package", null)
+        if (packageName == null) {
+            diagnosticsText.text =
+                "No recognition result yet. Enable the service, open Instagram or YouTube, then return here."
+            return
+        }
+
+        val version = data.getString("version", "unknown")
+        val nodes = data.getInt("node_count", 0)
+        val candidates = data.getString("candidates", "none")
+        val updatedAt = data.getLong("updated_at", 0L)
+        val updated = if (updatedAt > 0L) {
+            android.text.format.DateFormat.format("HH:mm:ss", updatedAt).toString()
+        } else {
+            "unknown"
+        }
+
+        diagnosticsText.text = "App: $packageName\nVersion: $version\nNodes inspected: $nodes\nCandidates: $candidates\nLast scan: $updated"
     }
 
     private fun isRecognitionServiceEnabled(): Boolean {
