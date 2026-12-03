@@ -82,7 +82,6 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {}
         }
         if (roots.isEmpty()) {
-            instagramStoriesOverlay?.clear()
             destinationGuardActive = false
             playerGuardActive = false
             overlays?.clear()
@@ -465,14 +464,12 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         playerGuardActive = false
         overlays?.clear()
         contentOverlays?.clear()
-        instagramStoriesOverlay?.clear()
     }
 
     override fun onDestroy() {
         destinationGuardActive = false
         overlays?.clear()
         contentOverlays?.clear()
-        instagramStoriesOverlay?.clear()
         super.onDestroy()
     }
 
