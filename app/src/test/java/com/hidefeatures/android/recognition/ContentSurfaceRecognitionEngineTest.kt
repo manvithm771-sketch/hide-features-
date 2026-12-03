@@ -103,6 +103,35 @@ class ContentSurfaceRecognitionEngineTest {
         assertEquals(ContentSurface.YOUTUBE_SHORTS_PLAYER, report.candidates.single().surface)
     }
 
+
+    @Test fun recognizesEverySupportedInstagramNativeClipsPlayerRoot() {
+        val ids = listOf(
+            "com.instagram.android:id/clips_viewer_view_pager",
+            "com.instagram.android:id/clips_viewer_container",
+            "com.instagram.android:id/clips_viewer_video_layout"
+        )
+        ids.forEach { id ->
+            val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+                signal("com.instagram.android", resourceId = id, clickable = false, scrollable = false)
+            ))
+            assertEquals(id, ContentSurface.INSTAGRAM_REELS_PLAYER, report.candidates.single().surface)
+        }
+    }
+
+    @Test fun recognizesEverySupportedYoutubeNativeShortsPlayerRoot() {
+        val ids = listOf(
+            "com.google.android.youtube:id/reel_recycler",
+            "com.google.android.youtube:id/reel_player_page_container",
+            "com.google.android.youtube:id/reel_watch_fragment_root"
+        )
+        ids.forEach { id ->
+            val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+                signal("com.google.android.youtube", resourceId = id, clickable = false, scrollable = false)
+            ))
+            assertEquals(id, ContentSurface.YOUTUBE_SHORTS_PLAYER, report.candidates.single().surface)
+        }
+    }
+
     @Test fun doesNotClassifyOrdinaryYoutubeWatchPlayerAsShorts() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
             signal("com.google.android.youtube", resourceId = "video_player",
