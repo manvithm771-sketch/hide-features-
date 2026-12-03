@@ -46,6 +46,22 @@ class ContentSurfaceRecognitionEngineTest {
         assertTrue(report.candidates.isEmpty())
     }
 
+    @Test fun ignoresInstagramCaptionMentioningReelsWithoutReelContainer() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.instagram.android", semanticKinds = setOf("reels"),
+                ancestorPath = "home:FrameLayout <- post_card:LinearLayout", clickable = true)
+        ))
+        assertTrue(report.candidates.isEmpty())
+    }
+
+    @Test fun ignoresYoutubeVideoTitleMentioningShortsWithoutShortsContainer() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube", semanticKinds = setOf("shorts"),
+                ancestorPath = "home:FrameLayout <- video_card:RecyclerView", clickable = true)
+        ))
+        assertTrue(report.candidates.isEmpty())
+    }
+
     @Test fun ignoresNavigationRegion() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
             signal("com.instagram.android", resourceId = "reel_tab",
