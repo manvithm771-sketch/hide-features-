@@ -76,6 +76,11 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
                     try { node.recycle() } catch (_: Exception) {}
                 }
             }
+            // AccessibilityNodeInfo instances left in the queue after the traversal cap
+            // must be recycled as well; otherwise repeated scans leak node handles.
+            while (queue.isNotEmpty()) {
+                try { queue.removeFirst().first.recycle() } catch (_: Exception) {}
+            }
         } finally {
             val report = FeatureRecognitionEngine.recognize(signals, visited)
             val contentReport = ContentSurfaceRecognitionEngine.recognize(contentSignals)
@@ -172,7 +177,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val scrollable = node.isScrollable || parent?.isScrollable == true
         val bounds = Rect()
         try {
-            if (!node.isClickable && parent != null && (parent.isClickable || parent.isScrollable)) {
+            if (parent != null && (parent.isClickable || parent.isScrollable)) {
                 parent.getBoundsInScreen(bounds)
             } else {
                 node.getBoundsInScreen(bounds)
