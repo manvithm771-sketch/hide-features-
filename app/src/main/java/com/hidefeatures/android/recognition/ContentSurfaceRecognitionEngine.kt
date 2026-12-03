@@ -3,8 +3,8 @@ package com.hidefeatures.android.recognition
 import java.util.Locale
 
 /**
- * Semantic reconnaissance for short-form surfaces in native app accessibility trees.
- * This produces candidates, not blocking decisions. Signatures require real device validation.
+ * Conservative semantic detection for short-form surfaces in native app accessibility trees.
+ * Candidate bounds feed the opt-in overlay controller; signatures still require real-device validation.
  */
 object ContentSurfaceRecognitionEngine {
     private const val INSTAGRAM = "com.instagram.android"
