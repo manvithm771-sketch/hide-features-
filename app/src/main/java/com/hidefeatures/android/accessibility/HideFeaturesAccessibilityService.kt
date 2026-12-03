@@ -157,13 +157,10 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
                     Log.d(TAG, "short_form_player_guard back=$playerExited")
                 }
                 playerGuardActive = playerDetected && (playerExited || playerGuardActive)
-                val feedSurfaces = if (playerExited) {
-                    contentReport.candidates.filter {
-                        it.surface != ContentSurface.INSTAGRAM_REELS_PLAYER &&
-                            it.surface != ContentSurface.YOUTUBE_SHORTS_PLAYER
-                    }
-                } else contentReport.candidates
-                contentOverlays?.show(feedSurfaces)
+                // Keep the player cover even when BACK was dispatched: the
+                // global action reports dispatch, not that navigation has completed.
+                // Removing the cover here can leave a still-visible player usable.
+                contentOverlays?.show(contentReport.candidates)
                 if (!playerDetected) playerGuardActive = false
             } else {
                 playerGuardActive = false
