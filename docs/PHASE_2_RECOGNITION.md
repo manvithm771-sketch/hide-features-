@@ -1,6 +1,6 @@
 # Phase 2 — Recognition-only prototype
 
-**Status:** Source implementation committed; CI and physical-device validation pending.
+**Status:** CI build and unit tests passed; physical-device validation pending.
 
 ## Scope
 
@@ -43,8 +43,8 @@ A real-device hierarchy inspection is required before any selector is treated as
 
 ## Exit criteria
 
-- [ ] Debug APK builds successfully.
-- [ ] Unit tests pass.
+- [x] Debug APK builds successfully.
+- [x] Unit tests pass.
 - [ ] Consent gate and package allowlist verified.
 - [ ] Physical-device diagnostics collected for target and allowed screens.
 - [ ] False positives reviewed; unknown screens remain untouched.
