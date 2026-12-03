@@ -446,12 +446,12 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         private const val SCROLL_SCAN_INTERVAL_MS = 90L
         private const val CONTENT_SCAN_INTERVAL_MS = 180L
         private const val DEFAULT_SCAN_INTERVAL_MS = 250L
-        private const val MAX_NODES = 1200
-        private const val MAX_DEPTH = 30
+        private const val MAX_NODES = 2500
+        private const val MAX_DEPTH = 40
         private const val MAX_STRUCTURAL_NODES = 80
         private const val MAX_STRUCTURE_CHARS = 12000
         private const val MAX_ACTIONS = 8
-        private const val MAX_ANCESTORS = 5
+        private const val MAX_ANCESTORS = 8
         private const val MAX_ANCESTOR_PATH_CHARS = 350
         private val CONTENT_TERMS = setOf("reel", "reels", "short", "shorts")
         private val LABEL_KEYWORDS = listOf(
