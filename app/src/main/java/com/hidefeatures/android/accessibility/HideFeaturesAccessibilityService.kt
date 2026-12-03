@@ -177,11 +177,16 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val scrollable = node.isScrollable || parent?.isScrollable == true
         val bounds = Rect()
         try {
-            if (parent != null && (parent.isClickable || parent.isScrollable)) {
-                parent.getBoundsInScreen(bounds)
+            val parentBounds = Rect()
+            val parentCanRepresentSurface = if (parent != null) {
+                parent.getBoundsInScreen(parentBounds)
+                parent.isClickable ||
+                    (parent.isScrollable && parentBounds.width() >= parentBounds.height() * 1.2)
             } else {
-                node.getBoundsInScreen(bounds)
+                false
             }
+            if (parentCanRepresentSurface) bounds.set(parentBounds)
+            else node.getBoundsInScreen(bounds)
         } catch (_: Exception) {
             try { node.getBoundsInScreen(bounds) } catch (_: Exception) {}
         } finally {
