@@ -144,7 +144,8 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val description = node.contentDescription?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
         val parent = try { node.parent } catch (_: Exception) { null }
         val clickable = node.isClickable || parent?.isClickable == true
-        val selected = node.isSelected || parent?.isSelected == true
+        val selected = node.isSelected || node.isChecked ||
+            parent?.isSelected == true || parent?.isChecked == true
         val bounds = Rect()
         try {
             if (clickable && parent?.isClickable == true) parent.getBoundsInScreen(bounds)
@@ -268,7 +269,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         node: AccessibilityNodeInfo,
         pkg: String
     ): Rect {
-        val token = if (pkg == IG) "reel" else "short"
+        val identityTokens = if (pkg == IG) listOf("reel") else listOf("short", "reel")
         val screen = Rect(0, 0, resources.displayMetrics.widthPixels,
             resources.displayMetrics.heightPixels)
         val best = Rect()
@@ -287,7 +288,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
                 val screenArea = screen.width().toLong() * screen.height().toLong()
                 val isPlayer = id.contains("player") || id.contains("viewer") ||
                     cls.contains("player") || cls.contains("viewer")
-                val hasExplicitShortFormIdentity = id.contains(token) ||
+                val hasExplicitShortFormIdentity = identityTokens.any(id::contains) ||
                     (pkg == YT && (id.contains("shelf") || id.contains("carousel")) &&
                         (cls.contains("recycler") || current.isScrollable)) ||
                     (pkg == IG && cls.contains("reel"))
