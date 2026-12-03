@@ -27,6 +27,7 @@ class MainActivity : Activity() {
             setPadding(32, 40, 32, 32)
             setBackgroundColor(getColor(R.color.screen_background))
         }
+
         root.addView(TextView(this).apply {
             text = getString(R.string.app_name)
             setTextColor(getColor(R.color.primary_text))
@@ -45,6 +46,7 @@ class MainActivity : Activity() {
             setTextColor(getColor(R.color.secondary_text))
             textSize = 14f
         })
+
         consent = CheckBox(this).apply {
             text = "I consent to local interface recognition in Instagram and YouTube."
             isChecked = prefs().getBoolean(CONSENT, false)
@@ -53,17 +55,23 @@ class MainActivity : Activity() {
         root.addView(Button(this).apply {
             text = "Save recognition consent / Accessibility settings"
             setOnClickListener {
-                val ok = consent.isChecked
-                prefs().edit().putBoolean(CONSENT, ok).apply()
-                if (ok) startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                else {
+                val accepted = consent.isChecked
+                prefs().edit().putBoolean(CONSENT, accepted).apply()
+                if (accepted) {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } else {
                     prefs().edit().putBoolean(SUPPRESSION, false).apply()
                     suppression.isChecked = false
-                    Toast.makeText(this@MainActivity, "Recognition and suppression disabled.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Recognition and suppression disabled.",
+                        Toast.LENGTH_LONG
+                    ).show()
                     refresh()
                 }
             }
         })
+
         suppression = CheckBox(this).apply {
             text = "Enable navigation suppression (Instagram Reels, Instagram Explore and YouTube Shorts tabs)."
             isChecked = prefs().getBoolean(SUPPRESSION, false)
@@ -75,16 +83,25 @@ class MainActivity : Activity() {
             setOnClickListener {
                 if (suppression.isChecked && !prefs().getBoolean(CONSENT, false)) {
                     suppression.isChecked = false
-                    Toast.makeText(this@MainActivity, "Grant recognition consent first.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Grant recognition consent first.",
+                        Toast.LENGTH_LONG
+                    ).show()
                     return@setOnClickListener
                 }
                 prefs().edit().putBoolean(SUPPRESSION, suppression.isChecked).apply()
-                Toast.makeText(this@MainActivity, "Suppression setting saved.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    "Suppression setting saved.",
+                    Toast.LENGTH_SHORT
+                ).show()
                 refresh()
             }
         })
+
         root.addView(TextView(this).apply {
-            text = "Current prototype covers detected navigation controls only. Instagram feed Reels and the Explore destination are not yet suppressed. The structural report below helps identify the actual Instagram screen containers before enabling those filters."
+            text = "Current prototype covers detected navigation controls only. Instagram feed Reels and the Explore destination are not yet suppressed. The structural report below helps identify the actual screen containers before enabling those filters."
             setTextColor(getColor(R.color.secondary_text))
             textSize = 13f
             setPadding(0, 8, 0, 8)
@@ -101,6 +118,7 @@ class MainActivity : Activity() {
             setPadding(0, 12, 0, 24)
         }
         root.addView(diagnostics)
+
         root.addView(TextView(this).apply {
             text = "Sanitized Instagram / YouTube structure"
             setTextColor(getColor(R.color.primary_text))
@@ -118,9 +136,16 @@ class MainActivity : Activity() {
             setOnClickListener {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(
-                    ClipData.newPlainText("Hide Features structural report", structureDiagnostics.text)
+                    ClipData.newPlainText(
+                        "Hide Features structural report",
+                        structureDiagnostics.text
+                    )
                 )
-                Toast.makeText(this@MainActivity, "Structural report copied.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    "Structural report copied.",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         })
         root.addView(Button(this).apply {
@@ -130,55 +155,67 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(root) })
     }
 
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
 
     private fun refresh() {
-        val c = prefs().getBoolean(CONSENT, false)
-        val e = enabled()
-        val s = prefs().getBoolean(SUPPRESSION, false)
+        val hasConsent = prefs().getBoolean(CONSENT, false)
+        val serviceEnabled = isServiceEnabled()
+        val suppressionEnabled = prefs().getBoolean(SUPPRESSION, false)
         status.text = when {
-            !c -> "Recognition is off."
-            e && s -> "Recognition and navigation suppression are enabled."
-            e -> "Recognition enabled. Suppression is off."
+            !hasConsent -> "Recognition is off."
+            serviceEnabled && suppressionEnabled -> "Recognition and navigation suppression are enabled."
+            serviceEnabled -> "Recognition enabled. Suppression is off."
             else -> "Consent saved. Enable Hide Features in Accessibility settings."
         }
-        consent.isChecked = c
-        suppression.isChecked = s
+        consent.isChecked = hasConsent
+        suppression.isChecked = suppressionEnabled
         refreshDiagnostics()
     }
 
     private fun refreshDiagnostics() {
-        val p = getSharedPreferences("hide_features_diagnostics", MODE_PRIVATE)
-        val pkg = p.getString("package", null)
-        diagnostics.text = if (pkg == null) "No recognition result yet." else
-            "App: " + pkg + "\nVersion: " + p.getString("version", "unknown") +
-                "\nNodes inspected: " + p.getInt("node_count", 0) +
-                "\nCandidates: " + p.getString("candidates", "none") +
+        val data = getSharedPreferences(DIAGNOSTICS, MODE_PRIVATE)
+        val pkg = data.getString("package", null)
+        diagnostics.text = if (pkg == null) {
+            "No recognition result yet."
+        } else {
+            "App: " + pkg +
+                "\nVersion: " + data.getString("version", "unknown") +
+                "\nNodes inspected: " + data.getInt("node_count", 0) +
+                "\nCandidates: " + data.getString("candidates", "none") +
                 "\nLast scan: " + android.text.format.DateFormat.format(
-                    "HH:mm:ss", p.getLong("updated_at", 0L)
+                    "HH:mm:ss",
+                    data.getLong("updated_at", 0L)
                 )
-        structureDiagnostics.text = p.getString(
+        }
+        structureDiagnostics.text = data.getString(
             "structure_summary",
             "No structural report yet. Open Instagram, visit Home, Explore and Reels, then return here and refresh."
         )
     }
 
-    private fun enabled(): Boolean {
-        val raw = Settings.Secure.getString(
-            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+    private fun isServiceEnabled(): Boolean {
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
         val expected = ComponentName(
-            this, HideFeaturesAccessibilityService::class.java
+            this,
+            HideFeaturesAccessibilityService::class.java
         ).flattenToString()
         return TextUtils.SimpleStringSplitter(':').run {
-            setString(raw)
+            setString(enabledServices)
             any { it.equals(expected, true) }
         }
     }
 
-    private fun prefs() = getSharedPreferences("hide_features_privacy", MODE_PRIVATE)
+    private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
     companion object {
+        private const val PREFS = "hide_features_privacy"
+        private const val DIAGNOSTICS = "hide_features_diagnostics"
         private const val CONSENT = "accessibility_consent"
         private const val SUPPRESSION = "navigation_suppression_enabled"
     }
