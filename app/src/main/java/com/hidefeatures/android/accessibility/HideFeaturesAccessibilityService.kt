@@ -288,7 +288,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
                 val screenArea = screen.width().toLong() * screen.height().toLong()
                 val isPlayer = id.contains("player") || id.contains("viewer") ||
                     cls.contains("player") || cls.contains("viewer")
-                val hasExplicitShortFormIdentity = identityTokens.any(id::contains) ||
+                val hasExplicitShortFormIdentity = identityTokens.any { token -> id.contains(token) } ||
                     (pkg == YT && (id.contains("shelf") || id.contains("carousel")) &&
                         (cls.contains("recycler") || current.isScrollable)) ||
                     (pkg == IG && cls.contains("reel"))
