@@ -187,7 +187,10 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         } finally {
             try { parent?.recycle() } catch (_: Exception) {}
         }
-        val bottomNavigation = bounds.centerY() >= resources.displayMetrics.heightPixels * 0.78
+        val metrics = resources.displayMetrics
+        val bottomNavigation = bounds.centerY() >= metrics.heightPixels * 0.78 &&
+            bounds.height() <= metrics.heightPixels * 0.14 &&
+            bounds.width() <= metrics.widthPixels * 0.40
         val path = ancestorPath(node)
         if (id.isBlank() && semanticKinds.isEmpty() && !clickable && !scrollable) return null
         return ContentNodeSignal(
