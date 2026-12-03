@@ -22,13 +22,19 @@ object ContentSurfaceRecognitionEngine {
             // Exact player IDs from the public SocialLite-compatible rule catalogue.
             // These native player roots may not themselves expose click/scroll actions.
             val nativeInstagramClipsViewer =
-                signal.packageName == INSTAGRAM &&
-                    id.endsWith("/clips_viewer_view_pager") &&
-                    className.contains("viewpager")
+                signal.packageName == INSTAGRAM && (
+                    (id.endsWith("/clips_viewer_view_pager") &&
+                        className.contains("viewpager")) ||
+                    id.endsWith("/clips_viewer_container") ||
+                    id.endsWith("/clips_viewer_video_layout")
+                )
             val nativeYoutubeShortsPlayer =
-                signal.packageName == YOUTUBE &&
-                    id.endsWith("/reel_recycler") &&
-                    className.contains("recyclerview")
+                signal.packageName == YOUTUBE && (
+                    (id.endsWith("/reel_recycler") &&
+                        className.contains("recyclerview")) ||
+                    id.endsWith("/reel_player_page_container") ||
+                    id.endsWith("/reel_watch_fragment_root")
+                )
             if (!signal.clickable && !signal.scrollable &&
                 !nativeInstagramClipsViewer && !nativeYoutubeShortsPlayer) return@forEach
 
