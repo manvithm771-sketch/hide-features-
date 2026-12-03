@@ -7,9 +7,10 @@ Remove short-form feeds and destinations from the original Instagram and YouTube
 - Native Android AccessibilityService foundation and consent gate.
 - Navigation candidate recognition for Instagram Reels/Explore and YouTube Shorts.
 - Navigation overlays and selected-destination Back guard prototype.
-- Expanded local structural reconnaissance with ancestor paths, accessibility traits and combined diagnostic export.
-- No feed-level content suppression is active yet.
-- The new Phase 6 diagnostics require CI and physical-device validation.
+- Expanded privacy-safe structural reconnaissance.
+- Experimental content-surface semantic reconnaissance for explicit Reel/Shorts resource IDs and accessibility descriptions.
+- Content-surface candidates are diagnostic only. They are not blocked yet.
+- No validated feed-level content suppression is active.
 
 ## Required behaviour
 
@@ -26,8 +27,8 @@ Remove Shorts tab, Shorts shelves, Shorts in search/recommendations and Shorts p
 4. Structural reconnaissance.
 5. Selected destination guard.
 6. Expanded content-surface reconnaissance.
-7. Instagram feed Reels and Explore surface suppression.
-8. YouTube Shorts shelf, search and player suppression.
+7. Validate Instagram Reel card/player signatures against Home Reel and ordinary-post device samples; then implement suppression.
+8. Validate YouTube Shorts shelf/result/player signatures against Shorts and ordinary-video samples; then implement suppression.
 9. Samsung lifecycle and app-version regression.
 10. Privacy, disclosure and Play release review.
 

@@ -18,6 +18,7 @@ class MainActivity : Activity() {
     private lateinit var suppression: CheckBox
     private lateinit var diagnostics: TextView
     private lateinit var structureDiagnostics: TextView
+    private lateinit var contentDiagnostics: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,7 +102,7 @@ class MainActivity : Activity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "Current build suppresses recognized navigation controls and returns from selected Reels, Explore and Shorts destinations. Feed-level content filtering is not yet active. The expanded structure report records hierarchy paths and accessibility traits, but never saves the underlying screen text."
+            text = "Current build suppresses recognized navigation controls and returns from selected Reels, Explore and Shorts destinations. Content-surface recognition is experimental diagnostics only; feed-level suppression is not active until tested against real device layouts."
             setTextColor(getColor(R.color.secondary_text))
             textSize = 13f
             setPadding(0, 8, 0, 8)
@@ -118,6 +119,19 @@ class MainActivity : Activity() {
             setPadding(0, 12, 0, 24)
         }
         root.addView(diagnostics)
+
+        root.addView(TextView(this).apply {
+            text = "Content-surface candidates (experimental, not blocked)"
+            setTextColor(getColor(R.color.primary_text))
+            textSize = 18f
+            setPadding(0, 12, 0, 0)
+        })
+        contentDiagnostics = TextView(this).apply {
+            setTextColor(getColor(R.color.secondary_text))
+            textSize = 13f
+            setPadding(0, 8, 0, 12)
+        }
+        root.addView(contentDiagnostics)
 
         root.addView(TextView(this).apply {
             text = "Sanitized Instagram / YouTube structure"
@@ -187,6 +201,10 @@ class MainActivity : Activity() {
                     data.getLong("updated_at", 0L)
                 )
         }
+        contentDiagnostics.text = data.getString(
+            "content_candidates",
+            "No content-surface candidate observed yet. Scan an Instagram Home Reel, an ordinary post, a YouTube Shorts shelf and a normal video card."
+        )
         structureDiagnostics.text = data.getString(
             "structure_summary",
             "No structural report yet. Open the target screen in Instagram or YouTube, then return here and refresh."
@@ -201,7 +219,8 @@ class MainActivity : Activity() {
             appendLine("Version: " + data.getString("version", "unknown"))
             appendLine("Event type: " + data.getInt("event_type", -1))
             appendLine("Nodes inspected: " + data.getInt("node_count", 0))
-            appendLine("Candidates: " + data.getString("candidates", "none"))
+            appendLine("Navigation candidates: " + data.getString("candidates", "none"))
+            appendLine("Content candidates: " + data.getString("content_candidates", "none"))
             appendLine("Updated at: " + data.getLong("updated_at", 0L))
             appendLine()
             append(data.getString("structure_summary", "No structural snapshot recorded."))

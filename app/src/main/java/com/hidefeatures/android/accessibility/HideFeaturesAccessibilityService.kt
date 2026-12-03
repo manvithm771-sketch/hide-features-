@@ -47,6 +47,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         }
 
         val signals = mutableListOf<NodeSignal>()
+        val contentSignals = mutableListOf<ContentNodeSignal>()
         val structuralNodes = mutableListOf<StructuralNode>()
         var visited = 0
         try {
@@ -57,6 +58,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
                 visited++
                 try {
                     collect(node, pkg)?.let(signals::add)
+                    collectContentSignal(node, pkg)?.let(contentSignals::add)
                     structuralNode(node, depth)?.let(structuralNodes::add)
                     if (depth < MAX_DEPTH) {
                         for (i in 0 until node.childCount) {
@@ -71,7 +73,8 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             }
         } finally {
             val report = FeatureRecognitionEngine.recognize(signals, visited)
-            log(pkg, event.eventType, report, structuralNodes)
+            val contentReport = ContentSurfaceRecognitionEngine.recognize(contentSignals)
+            log(pkg, event.eventType, report, contentReport, structuralNodes)
             val targetTabs = report.candidates.filter {
                 it.feature == TargetFeature.INSTAGRAM_REELS_TAB ||
                     it.feature == TargetFeature.INSTAGRAM_EXPLORE_TAB ||
@@ -138,6 +141,33 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             isClickable = clickable,
             isInBottomNavigationRegion = bounds.centerY() >= resources.displayMetrics.heightPixels * 0.78,
             isSelected = selected,
+            left = bounds.left,
+            top = bounds.top,
+            right = bounds.right,
+            bottom = bounds.bottom
+        )
+    }
+
+    /**
+     * Reads labels only in memory for conservative content-surface reconnaissance.
+     * The recognition engine stores feature categories and counts, never the label itself.
+     */
+    private fun collectContentSignal(node: AccessibilityNodeInfo, pkg: String): ContentNodeSignal? {
+        if (pkg != IG && pkg != YT) return null
+        val id = node.viewIdResourceName.orEmpty()
+        val description = node.contentDescription?.toString().orEmpty()
+        val bounds = Rect()
+        try { node.getBoundsInScreen(bounds) } catch (_: Exception) {}
+        val screenHeight = resources.displayMetrics.heightPixels
+        val bottomNavigation = bounds.centerY() >= screenHeight * 0.78
+        return ContentNodeSignal(
+            packageName = pkg,
+            resourceId = id,
+            className = node.className?.toString().orEmpty(),
+            contentDescription = description,
+            clickable = node.isClickable,
+            scrollable = node.isScrollable,
+            bottomNavigationRegion = bottomNavigation,
             left = bounds.left,
             top = bounds.top,
             right = bounds.right,
@@ -215,7 +245,13 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
     private fun pref(key: String) =
         getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(key, false)
 
-    private fun log(pkg: String, event: Int, report: RecognitionReport, structuralNodes: List<StructuralNode>) {
+    private fun log(
+        pkg: String,
+        event: Int,
+        report: RecognitionReport,
+        contentReport: ContentSurfaceRecognitionReport,
+        structuralNodes: List<StructuralNode>
+    ) {
         val version = try {
             @Suppress("DEPRECATION")
             packageManager.getPackageInfo(pkg, 0).versionName ?: "unknown"
@@ -225,15 +261,21 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
                 it.feature.diagnosticId + " (" + String.format(Locale.US, "%.2f", it.confidence) +
                     ", selected=" + it.isSelected + ")"
             }
+        val contentSummary = if (contentReport.candidates.isEmpty()) "none" else
+            contentReport.candidates.joinToString(", ") {
+                it.surface.diagnosticId + " (" + it.evidence.joinToString("+") + ")"
+            }
         val structure = structuralNodes.sortedByDescending { it.priority }
             .take(MAX_STRUCTURAL_NODES).joinToString("\n") { it.toDiagnosticLine() }
             .take(MAX_STRUCTURE_CHARS)
         getSharedPreferences(DIAG, MODE_PRIVATE).edit()
             .putString("package", pkg).putString("version", version)
             .putInt("event_type", event).putInt("node_count", report.visitedNodeCount)
-            .putString("candidates", summary).putString("structure_summary", structure)
+            .putString("candidates", summary).putString("content_candidates", contentSummary)
             .putLong("updated_at", System.currentTimeMillis()).apply()
-        Log.d(TAG, "package=$pkg version=$version event=$event nodes=${report.visitedNodeCount} candidates=$summary structure_nodes=${structuralNodes.size}")
+        Log.d(TAG, "package=$pkg version=$version event=$event nodes=${report.visitedNodeCount} candidates=$summary content_candidates=$contentSummary structure_nodes=${structuralNodes.size}")
+        getSharedPreferences(DIAG, MODE_PRIVATE).edit()
+            .putString("structure_summary", structure).apply()
     }
 
     override fun onInterrupt() {
