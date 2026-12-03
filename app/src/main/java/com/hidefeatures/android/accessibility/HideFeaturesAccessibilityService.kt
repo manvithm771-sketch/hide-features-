@@ -51,10 +51,39 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         if (now - lastProcessedAt < minimumInterval) return
         lastProcessedAt = now
 
-        val root = rootInActiveWindow
-        if (root == null || root.packageName?.toString() != pkg) {
-            root?.recycle()
+        // Scan every accessibility window belonging to the target app, not only
+        // rootInActiveWindow. Instagram/YouTube can expose dialogs, overlays and
+        // embedded player surfaces in separate windows.
+        val roots = mutableListOf<AccessibilityNodeInfo>()
+        try {
+            windows.forEach { window ->
+                try {
+                    val windowRoot = window.root
+                    if (windowRoot != null && windowRoot.packageName?.toString() == pkg) {
+                        roots += windowRoot
+                    } else {
+                        try { windowRoot?.recycle() } catch (_: Exception) {}
+                    }
+                } catch (_: Exception) {
+                    // A window may disappear while the event is being processed.
+                } finally {
+                    try { window.recycle() } catch (_: Exception) {}
+                }
+            }
+        } catch (_: Exception) {
+            // Fall back to the active root on devices that reject window enumeration.
+        }
+        if (roots.isEmpty()) {
+            try {
+                rootInActiveWindow?.let { activeRoot ->
+                    if (activeRoot.packageName?.toString() == pkg) roots += activeRoot
+                    else activeRoot.recycle()
+                }
+            } catch (_: Exception) {}
+        }
+        if (roots.isEmpty()) {
             destinationGuardActive = false
+            playerGuardActive = false
             overlays?.clear()
             contentOverlays?.clear()
             return
@@ -65,30 +94,35 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val structuralNodes = mutableListOf<StructuralNode>()
         var visited = 0
         try {
-            val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
-            queue.add(root to 0)
-            while (queue.isNotEmpty() && visited < MAX_NODES) {
-                val (node, depth) = queue.removeFirst()
-                visited++
-                try {
-                    collect(node, pkg)?.let(signals::add)
-                    collectContentSignal(node, pkg)?.let(contentSignals::add)
-                    structuralNode(node, depth)?.let(structuralNodes::add)
-                    if (depth < MAX_DEPTH) {
-                        for (i in 0 until node.childCount) {
-                            node.getChild(i)?.let { queue.add(it to depth + 1) }
-                        }
-                    }
-                } catch (_: Exception) {
-                    // Accessibility nodes may become stale during screen transitions.
-                } finally {
-                    try { node.recycle() } catch (_: Exception) {}
+            roots.forEach { windowRoot ->
+                if (visited >= MAX_NODES) {
+                    try { windowRoot.recycle() } catch (_: Exception) {}
+                    return@forEach
                 }
-            }
-            // AccessibilityNodeInfo instances left in the queue after the traversal cap
-            // must be recycled as well; otherwise repeated scans leak node handles.
-            while (queue.isNotEmpty()) {
-                try { queue.removeFirst().first.recycle() } catch (_: Exception) {}
+                val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+                queue.add(windowRoot to 0)
+                while (queue.isNotEmpty() && visited < MAX_NODES) {
+                    val (node, depth) = queue.removeFirst()
+                    visited++
+                    try {
+                        collect(node, pkg)?.let(signals::add)
+                        collectContentSignal(node, pkg)?.let(contentSignals::add)
+                        structuralNode(node, depth)?.let(structuralNodes::add)
+                        if (depth < MAX_DEPTH) {
+                            for (i in 0 until node.childCount) {
+                                node.getChild(i)?.let { queue.add(it to depth + 1) }
+                            }
+                        }
+                    } catch (_: Exception) {
+                        // Accessibility nodes may become stale during screen transitions.
+                    } finally {
+                        try { node.recycle() } catch (_: Exception) {}
+                    }
+                }
+                // Recycle nodes not visited after reaching the global scan cap.
+                while (queue.isNotEmpty()) {
+                    try { queue.removeFirst().first.recycle() } catch (_: Exception) {}
+                }
             }
         } finally {
             val report = FeatureRecognitionEngine.recognize(signals, visited)
