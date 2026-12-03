@@ -55,6 +55,26 @@ class ContentSurfaceRecognitionEngineTest {
         assertEquals(ContentSurface.YOUTUBE_SHORTS_PLAYER, report.candidates.single().surface)
     }
 
+    @Test fun identifiesInstagramNativeClipsViewerResourceId() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.instagram.android",
+                resourceId = "com.instagram.android:id/clips_viewer_view_pager",
+                className = "androidx.viewpager.widget.ViewPager",
+                clickable = false, scrollable = false)
+        ))
+        assertEquals(ContentSurface.INSTAGRAM_REELS_PLAYER, report.candidates.single().surface)
+    }
+
+    @Test fun identifiesYoutubeNativeShortsRecyclerResourceId() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube",
+                resourceId = "com.google.android.youtube:id/reel_recycler",
+                className = "android.support.v7.widget.RecyclerView",
+                clickable = false, scrollable = false)
+        ))
+        assertEquals(ContentSurface.YOUTUBE_SHORTS_PLAYER, report.candidates.single().surface)
+    }
+
     @Test fun doesNotClassifyOrdinaryYoutubeWatchPlayerAsShorts() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
             signal("com.google.android.youtube", resourceId = "video_player",
