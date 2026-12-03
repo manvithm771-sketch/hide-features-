@@ -17,13 +17,11 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
     private var playerGuardActive = false
     private var overlays: NavigationOverlayController? = null
     private var contentOverlays: ContentSurfaceOverlayController? = null
-    private var instagramStoriesOverlay: InstagramStoriesOverlayController? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         overlays = NavigationOverlayController(this)
         contentOverlays = ContentSurfaceOverlayController(this)
-        instagramStoriesOverlay = InstagramStoriesOverlayController(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -34,15 +32,13 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             playerGuardActive = false
             overlays?.clear()
             contentOverlays?.clear()
-            instagramStoriesOverlay?.clear()
             return
         }
         if (!pref(PREF_CONSENT)) {
             destinationGuardActive = false
             overlays?.clear()
             contentOverlays?.clear()
-            instagramStoriesOverlay?.clear()
-            return
+                return
         }
         val now = SystemClock.elapsedRealtime()
         val minimumInterval = when (event.eventType) {
@@ -94,7 +90,6 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (pkg == IG) instagramStoriesOverlay?.update(roots) else instagramStoriesOverlay?.clear()
 
         val signals = mutableListOf<NodeSignal>()
         val contentSignals = mutableListOf<ContentNodeSignal>()
