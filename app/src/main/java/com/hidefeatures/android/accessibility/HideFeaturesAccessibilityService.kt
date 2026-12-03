@@ -164,15 +164,22 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
                     TargetFeature.INSTAGRAM_EXPLORE_TAB
                 else -> null
             }
-            YT -> if (id.contains("short") || text == "shorts" || description == "shorts")
-                TargetFeature.YOUTUBE_SHORTS_TAB else null
+            YT -> {
+                val bottomNavigation = bounds.centerY() >=
+                    resources.displayMetrics.heightPixels * 0.78
+                if (id.contains("short") ||
+                    (id.contains("reel") && bottomNavigation) ||
+                    text == "shorts" || description == "shorts"
+                ) TargetFeature.YOUTUBE_SHORTS_TAB else null
+            }
             else -> null
         } ?: return null
 
         val hasId = when (feature) {
             TargetFeature.INSTAGRAM_REELS_TAB -> id.contains("reel") || id.endsWith(":clips_tab")
             TargetFeature.INSTAGRAM_EXPLORE_TAB -> id.contains("explore")
-            TargetFeature.YOUTUBE_SHORTS_TAB -> id.contains("short")
+            TargetFeature.YOUTUBE_SHORTS_TAB -> id.contains("short") ||
+                (id.contains("reel") && bounds.centerY() >= resources.displayMetrics.heightPixels * 0.78)
         }
         val label = when (feature) {
             TargetFeature.INSTAGRAM_REELS_TAB -> "reels"
