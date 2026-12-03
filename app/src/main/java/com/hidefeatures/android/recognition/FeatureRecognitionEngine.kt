@@ -6,6 +6,9 @@ object FeatureRecognitionEngine {
     fun recognize(signals: List<NodeSignal>, visitedNodeCount: Int): RecognitionReport {
         val best = mutableMapOf<TargetFeature, RecognitionCandidate>()
         signals.forEach { signal ->
+            // These candidates represent navigation controls only. Resource IDs and
+            // labels containing "reel"/"shorts" also occur in feed cards and results.
+            if (!signal.isInBottomNavigationRegion) return@forEach
             val evidence = buildList {
                 if (signal.hasFeatureResourceId) add("resource_id")
                 if (signal.hasExactFeatureLabel) add("exact_label")
