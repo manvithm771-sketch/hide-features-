@@ -47,6 +47,14 @@ class ContentSurfaceRecognitionEngineTest {
         assertEquals(ContentSurface.YOUTUBE_SHORTS_RESULT, report.candidates.single().surface)
     }
 
+    @Test fun identifiesYoutubeReelNamedShortsCardFromResourceId() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube", resourceId = "com.google.android.youtube:id/reel_item",
+                clickable = true)
+        ))
+        assertEquals(ContentSurface.YOUTUBE_SHORTS_RESULT, report.candidates.single().surface)
+    }
+
     @Test fun identifiesYoutubeShortsPlayer() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
             signal("com.google.android.youtube", resourceId = "shorts_player",
