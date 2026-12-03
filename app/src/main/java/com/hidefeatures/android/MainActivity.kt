@@ -91,8 +91,10 @@ class MainActivity : Activity() {
         root.addView(Button(this).apply {
             text = "Apply suppression setting"
             setOnClickListener {
-                if (suppression.isChecked && !prefs().getBoolean(CONSENT, false)) {
+                if ((suppression.isChecked || contentSuppression.isChecked) &&
+                    !prefs().getBoolean(CONSENT, false)) {
                     suppression.isChecked = false
+                    contentSuppression.isChecked = false
                     Toast.makeText(
                         this@MainActivity,
                         "Grant recognition consent first.",
@@ -189,7 +191,11 @@ class MainActivity : Activity() {
         val suppressionEnabled = prefs().getBoolean(SUPPRESSION, false)
         status.text = when {
             !hasConsent -> "Recognition is off."
+            serviceEnabled && suppressionEnabled && prefs().getBoolean(CONTENT_SUPPRESSION, false) ->
+                "Recognition, navigation and content-surface suppression are enabled."
             serviceEnabled && suppressionEnabled -> "Recognition and navigation suppression are enabled."
+            serviceEnabled && prefs().getBoolean(CONTENT_SUPPRESSION, false) ->
+                "Recognition and content-surface suppression are enabled."
             serviceEnabled -> "Recognition enabled. Suppression is off."
             else -> "Consent saved. Enable Hide Features in Accessibility settings."
         }
