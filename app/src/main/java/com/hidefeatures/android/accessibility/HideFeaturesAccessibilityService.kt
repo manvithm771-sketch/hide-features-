@@ -28,6 +28,10 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         lastProcessedAt = now
 
         val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != packageName) {
+            root.recycle()
+            return
+        }
         val signals = mutableListOf<NodeSignal>()
         var visited = 0
 
