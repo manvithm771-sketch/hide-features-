@@ -1,41 +1,10 @@
-plugins {
-    id("com.android.application")
-}
-
+plugins { id("com.android.application") }
 android {
-    namespace = "com.hidefeatures.android"
-    compileSdk = 37
-
-    defaultConfig {
-        applicationId = "com.hidefeatures.android"
-        minSdk = 26
-        targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlin {
-        compilerOptions {
-            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
-        }
-    }
-
-    buildTypes {
-        debug {
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
-        }
-        release {
-            isMinifyEnabled = false
-        }
-    }
+ namespace="com.hidefeatures.android"
+ compileSdk=37
+ defaultConfig { applicationId="com.hidefeatures.android";minSdk=26;targetSdk=37;versionCode=3;versionName="0.3.0" }
+ compileOptions { sourceCompatibility=JavaVersion.VERSION_17;targetCompatibility=JavaVersion.VERSION_17 }
+ kotlin { compilerOptions { jvmTarget=org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
+ buildTypes { debug { applicationIdSuffix=".debug";versionNameSuffix="-debug" };release { isMinifyEnabled=false } }
 }
-
-dependencies {
-    testImplementation("junit:junit:4.13.2")
-}
+dependencies { testImplementation("junit:junit:4.13.2") }

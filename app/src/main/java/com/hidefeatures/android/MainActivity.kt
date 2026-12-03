@@ -1,5 +1,4 @@
 package com.hidefeatures.android
-
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
@@ -7,182 +6,37 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.Toast
+import android.widget.*
 import com.hidefeatures.android.accessibility.HideFeaturesAccessibilityService
-
-class MainActivity : Activity() {
-    private lateinit var status: TextView
-    private lateinit var consentCheckBox: CheckBox
-    private lateinit var diagnosticsText: TextView
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(32, 40, 32, 32)
-            setBackgroundColor(getColor(R.color.screen_background))
-        }
-
-        val title = TextView(this).apply {
-            text = getString(R.string.app_name)
-            setTextColor(getColor(R.color.primary_text))
-            textSize = 30f
-            gravity = Gravity.CENTER
-        }
-
-        status = TextView(this).apply {
-            setTextColor(getColor(R.color.secondary_text))
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setPadding(0, 20, 0, 24)
-        }
-
-        diagnosticsText = TextView(this).apply {
-            text = "No recognition result yet. Enable the service, open Instagram or YouTube, then return here."
-            setTextColor(getColor(R.color.secondary_text))
-            textSize = 13f
-            setPadding(0, 12, 0, 24)
-        }
-
-        val diagnosticsTitle = TextView(this).apply {
-            text = "Last local recognition result"
-            setTextColor(getColor(R.color.primary_text))
-            textSize = 18f
-            setPadding(0, 24, 0, 0)
-        }
-
-        val refreshDiagnosticsButton = Button(this).apply {
-            text = "Refresh diagnostics"
-            setOnClickListener { refreshDiagnostics() }
-        }
-
-        val disclosureTitle = TextView(this).apply {
-            text = "Before enabling recognition"
-            setTextColor(getColor(R.color.primary_text))
-            textSize = 19f
-        }
-
-        val disclosure = TextView(this).apply {
-            text = "Android Accessibility can expose visible interface information from the apps you select. Hide Features is configured to observe only Instagram and YouTube. This prototype checks a small set of feature labels and interface structure on this device. It does not save or send screen text, messages, passwords, screenshots or account data. No feature is hidden in this stage."
-            setTextColor(getColor(R.color.secondary_text))
-            textSize = 14f
-            setPadding(0, 12, 0, 12)
-        }
-
-        consentCheckBox = CheckBox(this).apply {
-            text = "I understand and consent to local interface recognition in Instagram and YouTube."
-            setTextColor(getColor(R.color.primary_text))
-            textSize = 14f
-            isChecked = preferences().getBoolean(PREF_ACCESSIBILITY_CONSENT, false)
-        }
-
-        val settingsButton = Button(this).apply {
-            text = "Save consent and open Accessibility settings"
-            setOnClickListener {
-                val accepted = consentCheckBox.isChecked
-                preferences().edit()
-                    .putBoolean(PREF_ACCESSIBILITY_CONSENT, accepted)
-                    .apply()
-
-                if (accepted) {
-                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                } else {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Consent withdrawn. Recognition will stop processing interface events.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    refreshStatus()
-                }
-            }
-        }
-
-        val note = TextView(this).apply {
-            text = "You can withdraw consent here by unchecking the box and tapping the button. You can also turn the service off at any time in Android Accessibility settings."
-            setTextColor(getColor(R.color.secondary_text))
-            textSize = 13f
-            setPadding(0, 12, 0, 0)
-        }
-
-        content.addView(title)
-        content.addView(status)
-        content.addView(disclosureTitle)
-        content.addView(disclosure)
-        content.addView(consentCheckBox)
-        content.addView(settingsButton)
-        content.addView(note)
-        content.addView(diagnosticsTitle)
-        content.addView(diagnosticsText)
-        content.addView(refreshDiagnosticsButton)
-        setContentView(content)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        refreshStatus()
-    }
-
-    private fun refreshStatus() {
-        val consent = preferences().getBoolean(PREF_ACCESSIBILITY_CONSENT, false)
-        val enabled = isRecognitionServiceEnabled()
-        status.text = when {
-            !consent -> "Recognition is off. Consent has not been granted."
-            enabled -> "Recognition service is enabled. No filtering or overlays are active."
-            else -> "Consent saved. Enable Hide Features recognition in Android Accessibility settings."
-        }
-        if (::consentCheckBox.isInitialized) {
-            consentCheckBox.isChecked = consent
-        }
-        if (::diagnosticsText.isInitialized) {
-            refreshDiagnostics()
-        }
-    }
-
-    private fun refreshDiagnostics() {
-        val data = getSharedPreferences("hide_features_diagnostics", MODE_PRIVATE)
-        val packageName = data.getString("package", null)
-        if (packageName == null) {
-            diagnosticsText.text =
-                "No recognition result yet. Enable the service, open Instagram or YouTube, then return here."
-            return
-        }
-
-        val version = data.getString("version", "unknown")
-        val nodes = data.getInt("node_count", 0)
-        val candidates = data.getString("candidates", "none")
-        val updatedAt = data.getLong("updated_at", 0L)
-        val updated = if (updatedAt > 0L) {
-            android.text.format.DateFormat.format("HH:mm:ss", updatedAt).toString()
-        } else {
-            "unknown"
-        }
-
-        diagnosticsText.text = "App: $packageName\nVersion: $version\nNodes inspected: $nodes\nCandidates: $candidates\nLast scan: $updated"
-    }
-
-    private fun isRecognitionServiceEnabled(): Boolean {
-        val enabledServices = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
-        val expected = ComponentName(this, HideFeaturesAccessibilityService::class.java)
-            .flattenToString()
-        return TextUtils.SimpleStringSplitter(':').run {
-            setString(enabledServices)
-            any { it.equals(expected, ignoreCase = true) }
-        }
-    }
-
-    private fun preferences() = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-
-    companion object {
-        private const val PREFS_NAME = "hide_features_privacy"
-        private const val PREF_ACCESSIBILITY_CONSENT = "accessibility_consent"
-    }
+class MainActivity:Activity(){
+ private lateinit var status:TextView;private lateinit var consent:CheckBox;private lateinit var suppression:CheckBox;private lateinit var diagnostics:TextView
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
+  val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_HORIZONTAL;setPadding(32,40,32,32);setBackgroundColor(getColor(R.color.screen_background))}
+  root.addView(TextView(this).apply{text=getString(R.string.app_name);setTextColor(getColor(R.color.primary_text));textSize=30f;gravity=Gravity.CENTER})
+  status=TextView(this).apply{setTextColor(getColor(R.color.secondary_text));textSize=15f;gravity=Gravity.CENTER;setPadding(0,20,0,24)};root.addView(status)
+  root.addView(TextView(this).apply{text="Recognition observes only Instagram and YouTube. Visible labels are checked locally; screen text, messages, passwords and screenshots are not saved or sent.";setTextColor(getColor(R.color.secondary_text));textSize=14f})
+  consent=CheckBox(this).apply{text="I consent to local interface recognition in Instagram and YouTube.";isChecked=prefs().getBoolean(CONSENT,false)}
+  root.addView(consent)
+  root.addView(Button(this).apply{text="Save recognition consent / Accessibility settings";setOnClickListener{
+   val ok=consent.isChecked;prefs().edit().putBoolean(CONSENT,ok).apply()
+   if(ok)startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))else{prefs().edit().putBoolean(SUPPRESSION,false).apply();suppression.isChecked=false;Toast.makeText(this@MainActivity,"Recognition and suppression disabled.",Toast.LENGTH_LONG).show();refresh()}
+  }})
+  suppression=CheckBox(this).apply{text="Enable navigation suppression (Instagram Reels, Instagram Explore and YouTube Shorts tabs).";isChecked=prefs().getBoolean(SUPPRESSION,false);setPadding(0,18,0,8)}
+  root.addView(suppression)
+  root.addView(Button(this).apply{text="Apply suppression setting";setOnClickListener{
+   if(suppression.isChecked&&!prefs().getBoolean(CONSENT,false)){suppression.isChecked=false;Toast.makeText(this@MainActivity,"Grant recognition consent first.",Toast.LENGTH_LONG).show();return@setOnClickListener}
+   prefs().edit().putBoolean(SUPPRESSION,suppression.isChecked).apply();Toast.makeText(this@MainActivity,"Suppression setting saved.",Toast.LENGTH_SHORT).show();refresh()
+  }})
+  root.addView(TextView(this).apply{text="This prototype covers detected tab rectangles with Android accessibility overlays; it does not delete native views. Cover colour follows system light/dark mode and may visibly mismatch an app-specific theme. Turn suppression off to remove covers.";setTextColor(getColor(R.color.secondary_text));textSize=13f})
+  root.addView(TextView(this).apply{text="Last local recognition result";setTextColor(getColor(R.color.primary_text));textSize=18f;setPadding(0,24,0,0)})
+  diagnostics=TextView(this).apply{setTextColor(getColor(R.color.secondary_text));textSize=13f;setPadding(0,12,0,24)};root.addView(diagnostics)
+  root.addView(Button(this).apply{text="Refresh diagnostics";setOnClickListener{refreshDiagnostics()}})
+  setContentView(ScrollView(this).apply{addView(root)})
+ }
+ override fun onResume(){super.onResume();refresh()}
+ private fun refresh(){val c=prefs().getBoolean(CONSENT,false);val e=enabled();val s=prefs().getBoolean(SUPPRESSION,false);status.text=when{!c->"Recognition is off.";e&&s->"Recognition and navigation suppression are enabled.";e->"Recognition enabled. Suppression is off.";else->"Consent saved. Enable Hide Features in Accessibility settings."};consent.isChecked=c;suppression.isChecked=s;refreshDiagnostics()}
+ private fun refreshDiagnostics(){val p=getSharedPreferences("hide_features_diagnostics",MODE_PRIVATE);val pkg=p.getString("package",null);diagnostics.text=if(pkg==null)"No recognition result yet." else "App: "+pkg+"\nVersion: "+p.getString("version","unknown")+"\nNodes inspected: "+p.getInt("node_count",0)+"\nCandidates: "+p.getString("candidates","none")+"\nLast scan: "+android.text.format.DateFormat.format("HH:mm:ss",p.getLong("updated_at",0L))}
+ private fun enabled():Boolean{val raw=Settings.Secure.getString(contentResolver,Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)?:return false;val expected=ComponentName(this,HideFeaturesAccessibilityService::class.java).flattenToString();return TextUtils.SimpleStringSplitter(':').run{setString(raw);any{it.equals(expected,true)}}}
+ private fun prefs()=getSharedPreferences("hide_features_privacy",MODE_PRIVATE)
+ companion object{private const val CONSENT="accessibility_consent";private const val SUPPRESSION="navigation_suppression_enabled"}
 }
