@@ -200,7 +200,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val className = node.className?.toString().orEmpty()
         val rawLabel = (node.text?.toString().orEmpty() + " " +
             node.contentDescription?.toString().orEmpty()).lowercase(Locale.ROOT)
-        val tokens = rawLabel.split(Regex("[^a-z0-9]+)").filter { it.isNotBlank() }.toSet()
+        val tokens = Regex("[a-z0-9]+").findAll(rawLabel).map { it.value }.toSet()
         val semanticKinds = tokens.intersect(CONTENT_TERMS)
         // Avoid walking parent chains for the many unrelated clickable nodes in
         // the host app. Only nodes carrying an explicit Reel/Shorts identity
