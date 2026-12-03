@@ -54,9 +54,11 @@ object ContentSurfaceRecognitionEngine {
                     val player = id.contains("player") || id.contains("watch") ||
                         ancestors.contains("player") || ancestors.contains("watch") ||
                         className.contains("player")
+                    val width = signal.right - signal.left
+                    val height = signal.bottom - signal.top
+                    val wideScrollableContainer = signal.scrollable && width >= height * 1.2
                     val shelf = id.contains("shelf") || ancestors.contains("shelf") ||
-                        ancestors.contains("recycler") || ancestors.contains("carousel") ||
-                        signal.scrollable
+                        ancestors.contains("carousel") || wideScrollableContainer
                     val surface = when {
                         player -> ContentSurface.YOUTUBE_SHORTS_PLAYER
                         shelf -> ContentSurface.YOUTUBE_SHORTS_SHELF
@@ -68,7 +70,7 @@ object ContentSurfaceRecognitionEngine {
                             if (idMatch) add("shorts_resource_id")
                             if (labelMatch) add("shorts_semantic_label")
                             if (ancestors.contains("shelf")) add("shelf_ancestor")
-                            if (ancestors.contains("recycler")) add("recycler_ancestor")
+                            if (wideScrollableContainer) add("wide_scroll_container")
                             if (ancestors.contains("carousel")) add("carousel_ancestor")
                             if (signal.clickable) add("clickable")
                             if (signal.scrollable) add("scrollable")
