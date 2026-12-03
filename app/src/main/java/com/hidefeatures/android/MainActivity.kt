@@ -73,7 +73,7 @@ class MainActivity : Activity() {
         })
 
         suppression = CheckBox(this).apply {
-            text = "Enable navigation suppression (Instagram Reels, Instagram Explore and YouTube Shorts tabs)."
+            text = "Enable navigation suppression and selected-destination guard (Instagram Reels, Instagram Explore and YouTube Shorts)."
             isChecked = prefs().getBoolean(SUPPRESSION, false)
             setPadding(0, 18, 0, 8)
         }
@@ -101,7 +101,7 @@ class MainActivity : Activity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "Current prototype covers detected navigation controls only. Instagram feed Reels and the Explore destination are not yet suppressed. The structural report below helps identify the actual screen containers before enabling those filters."
+            text = "Current build suppresses recognized navigation controls and returns from selected Reels, Explore and Shorts destinations. Instagram Home-feed Reels, YouTube Shorts shelves/search/player and alternate entry paths are not yet fully filtered. The structural report below helps identify the actual content containers before enabling those filters."
             setTextColor(getColor(R.color.secondary_text))
             textSize = 13f
             setPadding(0, 8, 0, 8)
