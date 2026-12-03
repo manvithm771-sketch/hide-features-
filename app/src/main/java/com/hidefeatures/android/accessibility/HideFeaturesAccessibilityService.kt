@@ -219,7 +219,11 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         // the host app. Only nodes carrying an explicit Reel/Shorts identity
         // are eligible to seed a content-surface match.
         val hasShortFormId = idLower.contains("reel") || idLower.contains("short") ||
-            (pkg == IG && idLower.endsWith("/clips_viewer_view_pager"))
+            (pkg == IG && (
+                idLower.endsWith("/clips_viewer_view_pager") ||
+                idLower.endsWith("/clips_viewer_container") ||
+                idLower.endsWith("/clips_viewer_video_layout")
+            ))
         if (!hasShortFormId && semanticKinds.isEmpty()) return null
         val parent = try { node.parent } catch (_: Exception) { null }
         val clickable = node.isClickable || parent?.isClickable == true
