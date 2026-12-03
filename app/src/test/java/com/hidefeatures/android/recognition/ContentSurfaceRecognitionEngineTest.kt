@@ -55,6 +55,35 @@ class ContentSurfaceRecognitionEngineTest {
         assertEquals(ContentSurface.YOUTUBE_SHORTS_PLAYER, report.candidates.single().surface)
     }
 
+    @Test fun doesNotClassifyOrdinaryYoutubeWatchPlayerAsShorts() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube", resourceId = "video_player",
+                className = "VideoPlayerView",
+                ancestorPath = "watch:FrameLayout <- player:FrameLayout",
+                clickable = true)
+        ))
+        assertTrue(report.candidates.isEmpty())
+    }
+
+    @Test fun doesNotClassifyOrdinaryInstagramVideoViewerAsReelsPlayer() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.instagram.android", resourceId = "video_viewer",
+                className = "VideoPlayerView",
+                ancestorPath = "media_viewer:FrameLayout <- player:FrameLayout",
+                clickable = true)
+        ))
+        assertTrue(report.candidates.isEmpty())
+    }
+
+    @Test fun identifiesShortsSearchResultWithoutBlockingWholeSearchScreen() {
+        val report = ContentSurfaceRecognitionEngine.recognize(listOf(
+            signal("com.google.android.youtube", resourceId = "shorts_thumbnail",
+                ancestorPath = "search_results:RecyclerView <- shorts_result:ViewGroup",
+                clickable = true, bounds = intArrayOf(8, 180, 190, 470))
+        ))
+        assertEquals(ContentSurface.YOUTUBE_SHORTS_RESULT, report.candidates.single().surface)
+    }
+
     @Test fun ignoresOrdinaryVideoAndGenericVideoLabels() {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
             signal("com.instagram.android", resourceId = "video_post",
