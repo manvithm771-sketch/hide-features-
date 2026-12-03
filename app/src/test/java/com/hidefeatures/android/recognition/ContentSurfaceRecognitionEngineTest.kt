@@ -124,7 +124,8 @@ class ContentSurfaceRecognitionEngineTest {
         val report = ContentSurfaceRecognitionEngine.recognize(listOf(
             signal("com.google.android.youtube",
                 semanticKinds = setOf("short"), clickable = true,
-                ancestorPath = "results:RecyclerView <- opaque_button:ViewGroup")
+                ancestorPath = "results:RecyclerView <- opaque_button:ViewGroup",
+                exactShortFormLabel = true)
         ))
         assertEquals(ContentSurface.YOUTUBE_SHORTS_RESULT, report.candidates.single().surface)
     }
