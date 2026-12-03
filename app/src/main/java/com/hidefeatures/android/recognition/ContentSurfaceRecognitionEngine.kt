@@ -68,7 +68,7 @@ object ContentSurfaceRecognitionEngine {
                     )
                 }
                 YOUTUBE -> {
-                    val idMatch = id.contains("shorts")
+                    val idMatch = id.contains("shorts") || id.contains("reel")
                     val labelMatch = "shorts" in signal.semanticKinds
                     val exactLabelMatch = signal.exactShortFormLabel
                     val shortsContext = ancestors.contains("shorts") || ancestors.contains("shelf") ||
