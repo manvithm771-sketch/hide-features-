@@ -196,11 +196,17 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
     private fun collectContentSignal(node: AccessibilityNodeInfo, pkg: String): ContentNodeSignal? {
         if (pkg != IG && pkg != YT) return null
         val id = node.viewIdResourceName.orEmpty()
+        val idLower = id.lowercase(Locale.ROOT)
         val className = node.className?.toString().orEmpty()
         val rawLabel = (node.text?.toString().orEmpty() + " " +
             node.contentDescription?.toString().orEmpty()).lowercase(Locale.ROOT)
-        val tokens = rawLabel.split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }.toSet()
+        val tokens = rawLabel.split(Regex("[^a-z0-9]+)").filter { it.isNotBlank() }.toSet()
         val semanticKinds = tokens.intersect(CONTENT_TERMS)
+        // Avoid walking parent chains for the many unrelated clickable nodes in
+        // the host app. Only nodes carrying an explicit Reel/Shorts identity
+        // are eligible to seed a content-surface match.
+        val hasShortFormId = idLower.contains("reel") || idLower.contains("short")
+        if (!hasShortFormId && semanticKinds.isEmpty()) return null
         val parent = try { node.parent } catch (_: Exception) { null }
         val clickable = node.isClickable || parent?.isClickable == true
         val scrollable = node.isScrollable || parent?.isScrollable == true
