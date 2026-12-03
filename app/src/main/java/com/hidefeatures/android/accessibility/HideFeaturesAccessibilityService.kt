@@ -248,12 +248,14 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         val semanticKinds = tokens.intersect(CONTENT_TERMS)
         val exactShortFormLabel = if (pkg == IG) {
             rawText == "reel" || rawText == "reels" ||
-                rawDescription == "reel" || rawDescription == "reels"
+                rawDescription == "reel" || rawDescription == "reels" ||
+                rawDescription.startsWith("reels,") || rawDescription.startsWith("reel,")
         } else {
             rawText == "short" || rawText == "shorts" ||
                 rawDescription == "short" || rawDescription == "shorts" ||
+                rawDescription.startsWith("shorts,") || rawDescription.startsWith("shorts ") ||
                 // YouTube exposes Shorts feed cards as opaque buttons whose
-                // content description is tokenized as "short, play".
+                // content description may combine the Shorts label with play metadata.
                 (tokens.contains("short") && tokens.contains("play"))
         }
         // Avoid walking parent chains for the many unrelated clickable nodes in
