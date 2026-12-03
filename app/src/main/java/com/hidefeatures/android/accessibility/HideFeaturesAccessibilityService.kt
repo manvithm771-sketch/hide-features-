@@ -187,31 +187,33 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             try { parent?.recycle() } catch (_: Exception) {}
         }
 
+        // Navigation controls are identified only inside the bottom navigation
+        // band. Reel/Shorts IDs also occur on feed cards and search results; treating
+        // those as tabs can suppress ordinary content.
+        val inBottomNavigationRegion = bounds.centerY() >=
+            resources.displayMetrics.heightPixels * BOTTOM_NAVIGATION_THRESHOLD
         val feature = when (pkg) {
             IG -> when {
-                id.contains("reel") || id.endsWith(":clips_tab") ||
-                    text == "reels" || description == "reels" ->
-                    TargetFeature.INSTAGRAM_REELS_TAB
-                id.contains("explore") || text == "explore" || description == "explore" ->
-                    TargetFeature.INSTAGRAM_EXPLORE_TAB
+                inBottomNavigationRegion && (
+                    id.contains("reel") || id.endsWith(":clips_tab") ||
+                        text == "reels" || description == "reels"
+                ) -> TargetFeature.INSTAGRAM_REELS_TAB
+                inBottomNavigationRegion && (
+                    id.contains("explore") || text == "explore" || description == "explore"
+                ) -> TargetFeature.INSTAGRAM_EXPLORE_TAB
                 else -> null
             }
-            YT -> {
-                val bottomNavigation = bounds.centerY() >=
-                    resources.displayMetrics.heightPixels * 0.78
-                if (id.contains("short") ||
-                    (id.contains("reel") && bottomNavigation) ||
+            YT -> if (inBottomNavigationRegion && (
+                id.contains("short") || id.contains("reel") ||
                     text == "shorts" || description == "shorts"
-                ) TargetFeature.YOUTUBE_SHORTS_TAB else null
-            }
+            )) TargetFeature.YOUTUBE_SHORTS_TAB else null
             else -> null
         } ?: return null
 
         val hasId = when (feature) {
             TargetFeature.INSTAGRAM_REELS_TAB -> id.contains("reel") || id.endsWith(":clips_tab")
             TargetFeature.INSTAGRAM_EXPLORE_TAB -> id.contains("explore")
-            TargetFeature.YOUTUBE_SHORTS_TAB -> id.contains("short") ||
-                (id.contains("reel") && bounds.centerY() >= resources.displayMetrics.heightPixels * 0.78)
+            TargetFeature.YOUTUBE_SHORTS_TAB -> id.contains("short") || id.contains("reel")
         }
         val label = when (feature) {
             TargetFeature.INSTAGRAM_REELS_TAB -> "reels"
@@ -223,7 +225,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
             hasFeatureResourceId = hasId,
             hasExactFeatureLabel = text == label || description == label,
             isClickable = clickable,
-            isInBottomNavigationRegion = bounds.centerY() >= resources.displayMetrics.heightPixels * 0.78,
+            isInBottomNavigationRegion = inBottomNavigationRegion,
             isSelected = selected,
             left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom
         )
@@ -481,6 +483,7 @@ class HideFeaturesAccessibilityService : AccessibilityService() {
         private const val PREF_CONSENT = "accessibility_consent"
         private const val PREF_SUPPRESSION = "navigation_suppression_enabled"
         private const val PREF_CONTENT_SUPPRESSION = "content_suppression_enabled"
+        private const val BOTTOM_NAVIGATION_THRESHOLD = 0.78
         private const val MIN_CONTAINER_AREA = 18_000L
         private const val SCROLL_SCAN_INTERVAL_MS = 90L
         private const val CONTENT_SCAN_INTERVAL_MS = 180L
