@@ -59,6 +59,12 @@ class MainActivity : Activity() {
                 val accepted = consent.isChecked
                 prefs().edit().putBoolean(CONSENT, accepted).apply()
                 if (accepted) {
+                    // The user has explicitly enabled local recognition. Turn on both
+                    // Reels/Shorts suppression layers before opening Android settings.
+                    prefs().edit()
+                        .putBoolean(SUPPRESSION, true)
+                        .putBoolean(CONTENT_SUPPRESSION, true)
+                        .apply()
                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 } else {
                     prefs().edit().putBoolean(SUPPRESSION, false).apply()
